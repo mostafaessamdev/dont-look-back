@@ -1,0 +1,190 @@
+import { clamp } from './util.js';
+
+// Touch controls: a virtual stick bottom-left for movement, drag anywhere on
+// the right of the screen to look, and on-screen buttons for the actions that
+// are keyboard keys on desktop. Everything is pointer-event based so it also
+// works with a stylus or a mouse in a phone-sized window.
+
+const DEAD = 0.16;
+
+export class TouchInput {
+  constructor(game) {
+    this.game = game;
+    const q = new URLSearchParams(location.search);
+    const coarse = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+      || 'ontouchstart' in window
+      || (navigator.maxTouchPoints || 0) > 0;
+    this.enabled = q.get('touch') === '1' ? true : (q.get('touch') === '0' ? false : coarse);
+    this.move = { x: 0, y: 0 };
+    this.look = { x: 0, y: 0 };
+    this.held = { crouch: false, run: false };
+    this.buttons = {};
+    this.stickId = null;
+    this.lookId = null;
+    this.stickOrigin = { x: 0, y: 0 };
+    if (this.enabled) this.build();
+  }
+
+  get active() { return this.enabled; }
+
+  // only show the controls while actually playing
+  sync(mode) {
+    if (!this.enabled || !this.wrap) return;
+    this.wrap.classList.toggle('hide', mode !== 'playing');
+  }
+
+  build() {
+    document.body.classList.add('touch-mode');
+    const wrap = document.createElement('div');
+    wrap.id = 'touchui';
+    wrap.innerHTML = `
+      <div id="stickBase"><div id="stickKnob"></div></div>
+      <div id="touchBtns">
+        <button class="tbtn" data-act="use">USE</button>
+        <button class="tbtn" data-act="torch">TORCH</button>
+        <button class="tbtn" data-act="crouch">CROUCH</button>
+        <button class="tbtn" data-act="hide">HIDE</button>
+        <button class="tbtn wide" data-act="run">RUN</button>
+      </div>`;
+    document.body.appendChild(wrap);
+    this.wrap = wrap;
+    this.base = wrap.querySelector('#stickBase');
+    this.knob = wrap.querySelector('#stickKnob');
+    this.btns = [...wrap.querySelectorAll('.tbtn')];
+
+    const style = document.createElement('style');
+    style.textContent = `
+      #touchui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+      #touchui .tbtn { pointer-events: auto; }
+      #stickBase { position: absolute; left: 22px; bottom: 26px; width: 132px; height: 132px;
+        border-radius: 50%; border: 2px solid rgba(230,225,215,0.22);
+        background: radial-gradient(circle at 50% 50%, rgba(20,18,16,0.35), rgba(10,9,8,0.12));
+        opacity: 0; transition: opacity .15s; }
+      #stickBase.on { opacity: 1; }
+      #stickKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px;
+        margin: -28px 0 0 -28px; border-radius: 50%;
+        background: rgba(226,220,208,0.28); border: 1px solid rgba(240,235,225,0.45); }
+      #touchBtns { position: absolute; right: 16px; bottom: 22px; width: 190px;
+        display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+      #touchBtns .tbtn { width: 84px; height: 54px; border-radius: 10px;
+        background: rgba(18,16,14,0.55); color: #e8e2d6; border: 1px solid rgba(230,225,215,0.28);
+        font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; }
+      #touchBtns .tbtn.wide { width: 176px; }
+      #touchBtns .tbtn.on { background: rgba(120,40,30,0.65); border-color: rgba(255,160,140,0.6); }
+      body.touch-mode #hud { font-size: 13px; }
+      body.touch-mode #crosshair, body.touch-mode #keys, body.touch-mode #hint { display: none !important; }
+      body.touch-mode .screen .panel, body.touch-mode .screen .box { max-height: 86vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      body.touch-mode .btn { min-height: 44px; }
+      body.touch-mode #menu .sub, body.touch-mode .foot { display: none; }
+      #touchui.hide { display: none; }
+    `;
+    document.head.appendChild(style);
+
+    // the menu footer talks about clicking to capture the mouse; on a phone
+    // there is nothing to capture
+    for (const el of document.querySelectorAll('#menu .foot, #menu .hint, #menu small')) {
+      if (/headphones|mouse/i.test(el.textContent)) {
+        el.textContent = 'Headphones recommended. Drag on the right to look, stick on the left to move.';
+      }
+    }
+    const ctl = document.getElementById('pane-ctl');
+    if (ctl) {
+      const note = document.createElement('div');
+      note.className = 'row';
+      note.style.cssText = 'display:block;opacity:.85;font-size:12px;line-height:1.5;margin-bottom:10px';
+      note.textContent = 'Touch: left stick to move, drag the right half of the screen to look, RUN button to sprint, CROUCH toggles, USE interacts, TORCH toggles the flashlight, HIDE ducks into a hiding spot.';
+      ctl.insertBefore(note, ctl.firstChild);
+    }
+
+    this.wrap.addEventListener('pointerdown', (e) => this.down(e), { passive: false });
+    this.wrap.addEventListener('pointermove', (e) => this.move_(e), { passive: false });
+    window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', (e) => this.up(e));
+    window.addEventListener('touchmove', (e) => { if (this.enabled) e.preventDefault(); }, { passive: false });
+
+    for (const b of this.btns) {
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const act = b.dataset.act;
+        b.classList.add('on');
+        if (act === 'use') this.game.interact();
+        else if (act === 'torch') this.game.player.toggleTorch(this.game.audio);
+        else if (act === 'hide') this.game.toggleHide();
+        else if (act === 'crouch') { this.held.crouch = !this.held.crouch; b.classList.toggle('on', this.held.crouch); }
+        else if (act === 'run') { this.held.run = true; }
+      });
+      b.addEventListener('pointerup', () => {
+        if (b.dataset.act === 'run') { this.held.run = false; b.classList.remove('on'); }
+        if (b.dataset.act !== 'crouch') b.classList.remove('on');
+      });
+    }
+  }
+
+  down(e) {
+    if (e.pointerType === 'mouse' && !this.enabled) return;
+    if (this.stickId === null && e.clientX < window.innerWidth * 0.45 && e.clientY > window.innerHeight * 0.45) {
+      this.stickId = e.pointerId;
+      this.stickOrigin.x = e.clientX; this.stickOrigin.y = e.clientY;
+      this.base.style.left = (e.clientX - 66) + 'px';
+      this.base.style.top = (e.clientY - 66) + 'px';
+      this.base.style.bottom = 'auto';
+      this.base.classList.add('on');
+      this.knob.style.transform = 'translate(0px,0px)';
+      this.wrap.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+      return;
+    }
+    if (this.lookId === null) {
+      this.lookId = e.pointerId;
+      this.lastLook = { x: e.clientX, y: e.clientY };
+      e.preventDefault();
+    }
+  }
+
+  move_(e) {
+    if (e.pointerId === this.stickId) {
+      let dx = e.clientX - this.stickOrigin.x;
+      let dy = e.clientY - this.stickOrigin.y;
+      const max = 62;
+      const len = Math.hypot(dx, dy) || 1;
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      this.knob.style.transform = `translate(${dx}px,${dy}px)`;
+      this.move.x = dx / max;
+      this.move.y = dy / max;
+      e.preventDefault();
+      return;
+    }
+    if (e.pointerId === this.lookId) {
+      const dx = e.clientX - this.lastLook.x;
+      const dy = e.clientY - this.lastLook.y;
+      this.lastLook = { x: e.clientX, y: e.clientY };
+      const s = (this.game.ui.settings.sens || 1) * 0.0042;
+      this.game.player.yaw -= dx * s;
+      this.game.player.pitch = clamp(this.game.player.pitch - dy * s, -1.42, 1.42);
+      e.preventDefault();
+    }
+  }
+
+  up(e) {
+    if (e.pointerId === this.stickId) {
+      this.stickId = null;
+      this.move.x = 0; this.move.y = 0;
+      this.base.classList.remove('on');
+      this.base.style.left = '22px'; this.base.style.top = 'auto'; this.base.style.bottom = '26px';
+      this.knob.style.transform = 'translate(0px,0px)';
+    }
+    if (e.pointerId === this.lookId) this.lookId = null;
+  }
+
+  input() {
+    const x = this.move.x, y = this.move.y;
+    return {
+      forward: y < -DEAD,
+      back: y > DEAD,
+      left: x < -DEAD,
+      right: x > DEAD,
+      run: this.held.run || Math.hypot(x, y) > 0.86,
+      crouch: this.held.crouch,
+    };
+  }
+}
