@@ -26,13 +26,13 @@ export class Player {
     this.target = null;
 
     // flashlight
-    const spot = new THREE.SpotLight(0xfff2dc, 0, 20, 0.46, 1.0, 1.15);
+    const spot = new THREE.SpotLight(0xffeed6, 0, 40, 0.55, 0.90, 0.80);
     spot.position.set(0.16, -0.08, 0);
     spot.target.position.set(0.06, -0.06, -1);
     camera.add(spot); camera.add(spot.target);
     this.torch = spot;
     // wide, dim spill so the beam edge is not a hard circle
-    const spill = new THREE.SpotLight(0xffe6c4, 0, 14, 1.05, 1.0, 1.6);
+    const spill = new THREE.SpotLight(0xffe2bc, 0, 22, 1.18, 1.0, 0.85);
     spill.position.set(0.16, -0.08, 0);
     spill.target.position.set(0.06, -0.06, -1);
     camera.add(spill); camera.add(spill.target);
@@ -149,9 +149,9 @@ export class Player {
       if (this.battery === 0) { this.torchOn = false; if (audio) audio.click(); }
     }
     const flick = this.battery < 0.18 ? (0.55 + 0.45 * Math.sin(performance.now() * 0.02)) : 1;
-    const target = this.torchOn && this.battery > 0 ? 24 * flick : 0;
+    const target = this.torchOn && this.battery > 0 ? 7 * flick : 0;
     this.torch.intensity += (target - this.torch.intensity) * Math.min(1, dt * 14);
-    const spillTarget = target * 0.13;
+    const spillTarget = target * 0.30;
     this.spill.intensity += (spillTarget - this.spill.intensity) * Math.min(1, dt * 14);
     this.fill.intensity = this.torchOn ? 0.35 : 0.12;
 
