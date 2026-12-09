@@ -38,6 +38,8 @@ export class TouchInput {
     const wrap = document.createElement('div');
     wrap.id = 'touchui';
     wrap.innerHTML = `
+      <div id="moveZone"></div>
+      <div id="lookZone"></div>
       <div id="stickBase"><div id="stickKnob"></div></div>
       <div id="touchBtns">
         <button class="tbtn" data-act="use">USE</button>
@@ -55,7 +57,14 @@ export class TouchInput {
     const style = document.createElement('style');
     style.textContent = `
       #touchui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-      #touchui .tbtn { pointer-events: auto; }
+      /* the wrapper ignores pointer events, so the stick and look areas need
+         their own hit targets or nothing on a phone ever gets a touch */
+      #moveZone { position: absolute; left: 0; bottom: 0; width: 46%; height: 62%;
+        pointer-events: auto; touch-action: none; }
+      #lookZone { position: absolute; right: 0; top: 0; width: 54%; height: 100%;
+        pointer-events: auto; touch-action: none; }
+      html, body { touch-action: none; overscroll-behavior: none; }
+      #touchui .tbtn { pointer-events: auto; touch-action: none; }
       #stickBase { position: absolute; left: 22px; bottom: 26px; width: 132px; height: 132px;
         border-radius: 50%; border: 2px solid rgba(230,225,215,0.22);
         background: radial-gradient(circle at 50% 50%, rgba(20,18,16,0.35), rgba(10,9,8,0.12));
@@ -101,6 +110,11 @@ export class TouchInput {
       ctl.insertBefore(note, ctl.firstChild);
     }
 
+    // keep the page from scrolling or zooming under the game on a phone
+    for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
+      document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+    }
+    document.addEventListener('contextmenu', (e) => { if (this.enabled) e.preventDefault(); });
     this.wrap.addEventListener('pointerdown', (e) => this.down(e), { passive: false });
     this.wrap.addEventListener('pointermove', (e) => this.move_(e), { passive: false });
     window.addEventListener('pointerup', (e) => this.up(e));
