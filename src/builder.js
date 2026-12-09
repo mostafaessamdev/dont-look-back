@@ -539,6 +539,11 @@ export function buildWorld(level, quality) {
     root.add(mesh);
   };
 
+  // any door placed on a wall line cuts a real opening in that wall, no matter
+  // which room the wall belongs to: a corridor wall used to run straight past
+  // every apartment doorway and block it
+  const doorCuts = (level.doors || []).map((d) => ({ x: d.x, z: d.z, w: d.w, axis: d.axis }));
+
   for (const r of level.rooms) {
     const sides = [
       { side: 'z0', a: [r.x0, r.z0], b: [r.x1, r.z0] },
@@ -547,10 +552,22 @@ export function buildWorld(level, quality) {
       { side: 'x1', a: [r.x1, r.z0], b: [r.x1, r.z1] },
     ];
     for (const s of sides) {
+      const horiz = s.side === 'z0' || s.side === 'z1';
+      const line = horiz ? s.a[1] : s.a[0];
+      const start = horiz ? r.x0 : r.z0;
+      const end = horiz ? r.x1 : r.z1;
       const gaps = (r.doors || []).filter((d) => d.side === s.side)
-        .map((d) => ({ c: d.at, w: d.w })).sort((p, q) => p.c - q.c);
-      const start = s.side === 'z0' || s.side === 'z1' ? r.x0 : r.z0;
-      const end = s.side === 'z0' || s.side === 'z1' ? r.x1 : r.z1;
+        .map((d) => ({ c: d.at, w: d.w }));
+      for (const d of doorCuts) {
+        const onLine = horiz ? Math.abs(d.z - line) < 0.06 : Math.abs(d.x - line) < 0.06;
+        const along = horiz ? d.x : d.z;
+        if (onLine && along > start - 0.2 && along < end + 0.2) gaps.push({ c: along, w: d.w });
+      }
+      gaps.sort((p, q) => p.c - q.c);
+      // drop duplicates that land on the same opening
+      for (let i = gaps.length - 1; i > 0; i--) {
+        if (Math.abs(gaps[i].c - gaps[i - 1].c) < 0.05) gaps.splice(i, 1);
+      }
       let cur = start;
       for (const gp of gaps) {
         const g0 = gp.c - gp.w / 2, g1 = gp.c + gp.w / 2;
