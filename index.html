@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DON'T LOOK BACK</title>
+<style>
+  :root{
+    --ink:#cfc9bd; --dim:#7d7669; --accent:#a63a2c; --bg:#07070a;
+    --panel:rgba(10,10,13,.92); --line:rgba(190,180,160,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);overflow:hidden;color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;-webkit-font-smoothing:antialiased}
+  #app{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .hidden{display:none!important}
+  .scrim{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(0,0,0,.35),rgba(0,0,0,.92) 85%)}
+
+  /* ---------- loading ---------- */
+  #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:#050507;z-index:60;gap:18px;transition:opacity .6s}
+  #loading .lt{font-size:13px;letter-spacing:.42em;color:var(--dim);text-transform:uppercase}
+  #loading .bar{width:220px;height:1px;background:rgba(255,255,255,.12);overflow:hidden}
+  #loading .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+  #loading .ln{font-size:11px;letter-spacing:.18em;color:#4a453d;text-transform:uppercase}
+
+  /* ---------- menus ---------- */
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50}
+  #menu h1{font-size:clamp(30px,6.4vw,64px);letter-spacing:.22em;font-weight:400;color:#e7e1d5;
+    text-shadow:0 0 34px rgba(166,58,44,.35),0 0 90px rgba(0,0,0,.9)}
+  #menu .sub{margin-top:10px;font-size:12px;letter-spacing:.34em;color:var(--dim);text-transform:uppercase}
+  #menu .blurb{margin-top:26px;max-width:520px;text-align:center;font-size:14px;line-height:1.7;color:#8d8577}
+  .menu-list{margin-top:38px;display:flex;flex-direction:column;gap:2px;min-width:270px}
+  .btn{appearance:none;background:transparent;border:1px solid var(--line);color:#cfc9bd;
+    font-family:inherit;font-size:13px;letter-spacing:.2em;text-transform:uppercase;padding:13px 22px;cursor:pointer;
+    transition:background .18s,color .18s,border-color .18s;text-align:center}
+  .btn:hover:not(:disabled){background:rgba(166,58,44,.14);border-color:rgba(166,58,44,.55);color:#fff}
+  .btn:disabled{opacity:.3;cursor:not-allowed}
+  .btn.small{padding:9px 14px;font-size:11px;letter-spacing:.16em}
+  .foot{position:absolute;bottom:22px;font-size:10px;letter-spacing:.24em;color:#3f3a34;text-transform:uppercase}
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);padding:26px 28px;min-width:340px;max-width:min(92vw,520px);
+    box-shadow:0 30px 90px rgba(0,0,0,.8)}
+  .panel h2{font-size:15px;letter-spacing:.3em;text-transform:uppercase;font-weight:400;color:#ddd6c8;margin-bottom:20px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .row:last-child{border-bottom:0}
+  .row label{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#9a9284}
+  .row .val{font-size:12px;color:#cfc9bd;min-width:52px;text-align:right;letter-spacing:.1em}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:1px;background:rgba(255,255,255,.2);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;border-radius:50%;
+    background:var(--accent);cursor:pointer;box-shadow:0 0 10px rgba(166,58,44,.8)}
+  select{background:#121216;color:#cfc9bd;border:1px solid var(--line);font-family:inherit;font-size:12px;
+    letter-spacing:.12em;padding:6px 10px;text-transform:uppercase;cursor:pointer}
+
+  /* ---------- hud ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:20}
+  #crosshair{position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;
+    background:rgba(235,230,220,.55);box-shadow:0 0 6px rgba(0,0,0,.9);transition:opacity .2s}
+  #prompt{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-size:12px;
+    letter-spacing:.2em;text-transform:uppercase;color:#e2dbcd;background:rgba(6,6,8,.66);border:1px solid var(--line);
+    padding:7px 14px;white-space:nowrap;opacity:0;transition:opacity .16s}
+  #prompt.on{opacity:1}
+  #objective{position:absolute;left:26px;top:24px;max-width:340px}
+  #objective .lab{font-size:9px;letter-spacing:.4em;text-transform:uppercase;color:#6c6559;margin-bottom:7px}
+  #objective .txt{font-size:14px;line-height:1.5;color:#ddd6c8;letter-spacing:.02em;
+    text-shadow:0 2px 14px rgba(0,0,0,.95);transition:opacity .4s}
+  #battery{position:absolute;left:26px;bottom:26px;display:flex;align-items:center;gap:9px;opacity:.85}
+  #battery .shell{width:34px;height:13px;border:1px solid rgba(220,214,200,.4);position:relative;padding:2px}
+  #battery .shell:after{content:"";position:absolute;right:-4px;top:3px;width:3px;height:5px;background:rgba(220,214,200,.4)}
+  #battery .fill{height:100%;width:100%;background:#cfc9bd;transition:width .3s,background .3s}
+  #battery .n{font-size:10px;letter-spacing:.2em;color:#8d8577}
+  #stamina{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:150px;height:2px;
+    background:rgba(255,255,255,.08);opacity:0;transition:opacity .3s}
+  #stamina.on{opacity:1}
+  #stamina i{display:block;height:100%;width:100%;background:rgba(210,205,195,.7)}
+  #keys{position:absolute;right:26px;bottom:26px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .kitem{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#b6ae9f;background:rgba(6,6,8,.6);
+    border:1px solid var(--line);padding:4px 9px}
+  #toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);font-size:12px;letter-spacing:.18em;
+    text-transform:uppercase;color:#e6dfd1;background:rgba(6,6,8,.72);border:1px solid var(--line);padding:8px 16px;
+    opacity:0;transition:opacity .3s;white-space:nowrap}
+  #toast.on{opacity:1}
+  #fps{position:absolute;right:26px;top:22px;font-family:ui-monospace,monospace;font-size:11px;
+    letter-spacing:.1em;color:#8d8577;background:rgba(6,6,8,.5);border:1px solid var(--line);padding:3px 7px}
+  #vignettePulse{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 40%,rgba(90,8,6,.55) 100%);
+    opacity:0;transition:opacity .35s}
+
+  /* ---------- document ---------- */
+  #doc{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.72);backdrop-filter:blur(2px)}
+  #doc .paper{width:min(90vw,560px);max-height:82vh;overflow:auto;background:#d9d2c2;color:#1c1a17;padding:34px 36px;
+    box-shadow:0 30px 90px rgba(0,0,0,.9);font-family:"Courier New",Courier,monospace;font-size:13px;line-height:1.75;
+    background-image:radial-gradient(circle at 20% 10%,rgba(120,100,70,.16),transparent 60%),
+      radial-gradient(circle at 85% 90%,rgba(90,70,50,.18),transparent 55%)}
+  #doc .paper h3{font-size:15px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:16px;font-weight:700}
+  #doc .paper p{margin-bottom:12px}
+  #doc .paper .sig{margin-top:18px;color:#4a443c;font-style:italic}
+  #doc .close{margin-top:22px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#5b544a}
+
+  /* ---------- death / win ---------- */
+  #dead,#win{background:rgba(0,0,0,.88)}
+  #dead h1{font-size:clamp(26px,5vw,46px);letter-spacing:.34em;color:#a63a2c;text-transform:uppercase;
+    text-shadow:0 0 60px rgba(166,58,44,.6)}
+  #dead p,#win p{margin-top:16px;font-size:13px;letter-spacing:.16em;color:#8d8577;text-transform:uppercase;text-align:center}
+  #win h1{font-size:clamp(24px,4.6vw,42px);letter-spacing:.3em;color:#cfc9bd;text-transform:uppercase}
+  .center-col{display:flex;flex-direction:column;align-items:center}
+  .panel.wide{min-width:min(92vw,560px)}
+  .tabs{display:flex;gap:2px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+  .tab{flex:1;appearance:none;background:transparent;border:0;border-bottom:1px solid transparent;color:#7d7669;
+    font-family:inherit;font-size:11px;letter-spacing:.2em;text-transform:uppercase;padding:10px 6px;cursor:pointer}
+  .tab.on{color:#e2dbcd;border-bottom-color:var(--accent)}
+  .tabpane{padding:2px 0}
+  .keylist{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:12px;letter-spacing:.08em;color:#9a9284;margin-top:6px}
+  .keylist b{color:#ddd6c8;font-weight:400;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+  #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:55;transition:opacity .8s}
+  #hint{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:#6f685c;opacity:0;transition:opacity .5s;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="objective"><div class="lab">Objective</div><div class="txt" id="objectiveText"></div></div>
+    <div id="battery"><div class="shell"><div class="fill" id="batteryFill"></div></div><div class="n" id="batteryN">100%</div></div>
+    <div id="stamina"><i id="staminaFill"></i></div>
+    <div id="keys"></div>
+    <div id="toast"></div>
+    <div id="hint"></div>
+    <div id="vignettePulse"></div>
+    <div id="fps" class="hidden">-- fps</div>
+  </div>
+
+  <div id="loading">
+    <div class="lt">Don't Look Back</div>
+    <div class="bar"><i id="loadBar"></i></div>
+    <div class="ln" id="loadMsg">building the building</div>
+  </div>
+
+  <div id="menu" class="screen hidden">
+    <div class="scrim"></div>
+    <div class="center-col" style="position:relative;z-index:2">
+      <h1>DON'T LOOK BACK</h1>
+      <div class="sub">Level 1 &middot; The Abandoned Apartment</div>
+      <div class="blurb">The power has been out for three days. The stairwell door is chained from the other side.
+        There is a way out through the elevator, and something else is walking these corridors.</div>
+      <div class="menu-list">
+        <button class="btn" id="btnNew">New Game</button>
+        <button class="btn" id="btnContinue" disabled>Continue</button>
+        <button class="btn" id="btnSettings">Settings</button>
+      </div>
+    </div>
+    <div class="foot">Headphones recommended &middot; click to capture mouse</div>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <div class="scrim"></div>
+    <div class="panel" style="position:relative;z-index:2">
+      <h2>Paused</h2>
+      <div class="menu-list" style="margin-top:0">
+        <button class="btn" id="btnResume">Resume</button>
+        <button class="btn" id="btnPauseSettings">Settings</button>
+        <button class="btn" id="btnSaveQuit">Save &amp; Quit</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings" class="screen hidden">
+    <div class="scrim"></div>
+    <div class="panel wide" style="position:relative;z-index:2">
+      <h2>Settings</h2>
+      <div class="tabs">
+        <button class="tab on" data-tab="gfx">Graphics</button>
+        <button class="tab" data-tab="audio">Audio</button>
+        <button class="tab" data-tab="ctl">Controls</button>
+      </div>
+      <div class="tabpane" id="pane-gfx">
+        <div class="row"><label>Quality preset</label>
+          <select id="setQuality">
+            <option value="low">Low</option><option value="medium">Medium</option>
+            <option value="high">High</option><option value="ultra">Ultra</option>
+          </select></div>
+        <div class="row"><label>Shadows</label><button class="btn small" id="tglShadows">On</button></div>
+        <div class="row"><label>Fog</label><button class="btn small" id="tglFog">On</button></div>
+        <div class="row"><label>Post effects</label><button class="btn small" id="tglPost">On</button></div>
+        <div class="row"><label>Framerate cap</label>
+          <select id="setFps">
+            <option value="30">30</option><option value="60">60</option>
+            <option value="120">120</option><option value="0">Uncapped</option>
+          </select></div>
+        <div class="row"><label>Field of view</label><input type="range" id="setFov" min="60" max="100" value="74"><div class="val" id="valFov">74</div></div>
+        <div class="row"><label>Show FPS</label><button class="btn small" id="tglFps">Off</button></div>
+        <div class="row"><label>Auto adjust graphics</label><button class="btn small" id="tglAuto">On</button></div>
+        <div class="row"><label>Render scale</label><div class="val" id="valScale">1.00x</div></div>
+      </div>
+      <div class="tabpane hidden" id="pane-audio">
+        <div class="row"><label>Master</label><input type="range" id="setMaster" min="0" max="100" value="80"><div class="val" id="valMaster">80</div></div>
+        <div class="row"><label>Music &amp; ambience</label><input type="range" id="setAmb" min="0" max="100" value="70"><div class="val" id="valAmb">70</div></div>
+        <div class="row"><label>Sound effects</label><input type="range" id="setSfx" min="0" max="100" value="90"><div class="val" id="valSfx">90</div></div>
+      </div>
+      <div class="tabpane hidden" id="pane-ctl">
+        <div class="keylist">
+          <b>W A S D</b><span>Move</span>
+          <b>Mouse</b><span>Look</span>
+          <b>Shift</b><span>Sprint (uses stamina)</span>
+          <b>C / Ctrl</b><span>Crouch (quieter, harder to see)</span>
+          <b>F</b><span>Flashlight on / off</span>
+          <b>E</b><span>Interact &middot; open &middot; read &middot; pick up</span>
+          <b>Q</b><span>Hide / come out of a wardrobe</span>
+          <b>Esc</b><span>Pause</span>
+        </div>
+        <div class="row" style="margin-top:18px"><label>Mouse sensitivity</label><input type="range" id="setSens" min="20" max="300" value="100"><div class="val" id="valSens">1.00</div></div>
+        <div class="row"><label>Fullscreen</label><button class="btn small" id="btnFull">Toggle</button></div>
+      </div>
+      <div class="menu-list" style="margin-top:22px"><button class="btn" id="btnBack">Back</button></div>
+    </div>
+  </div>
+
+  <div id="doc" class="hidden">
+    <div class="paper">
+      <h3 id="docTitle"></h3>
+      <div id="docBody"></div>
+      <div class="close">[E] or [Esc] to put it down</div>
+    </div>
+  </div>
+
+  <div id="dead" class="screen hidden">
+    <div class="scrim"></div>
+    <div class="center-col" style="position:relative;z-index:2">
+      <h1>You Died</h1>
+      <p id="deadReason">It found you.</p>
+      <div class="menu-list" style="margin-top:30px">
+        <button class="btn" id="btnRetry">Load Checkpoint</button>
+        <button class="btn" id="btnQuitDead">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="win" class="screen hidden">
+    <div class="scrim"></div>
+    <div class="center-col" style="position:relative;z-index:2">
+      <h1>You Got Out</h1>
+      <p id="winStats"></p>
+      <div class="menu-list" style="margin-top:30px">
+        <button class="btn" id="btnAgain">Play Again</button>
+        <button class="btn" id="btnQuitWin">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+</div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
