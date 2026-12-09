@@ -103,6 +103,12 @@ export class Stalker {
   // ------------------------------------------------------------------ senses
   canSee(player) {
     if (player.hidden) return false;
+    // the boiler house type is blind: torchlight means nothing to it
+    if (this.level && this.level.enemyMode === 'blind') return false;
+    // the roof type is drawn to light instead: a lit torch is what it follows
+    if (this.level && this.level.enemyMode === 'moth') {
+      return !!player.torchOn && dist(this.pos.x, this.pos.z, player.pos.x, player.pos.z) < 24;
+    }
     const d = dist(this.pos.x, this.pos.z, player.pos.x, player.pos.z);
     const crouchK = 1 - player.crouch * 0.35;
     const range = SIGHT * crouchK;
@@ -120,6 +126,7 @@ export class Stalker {
 
   hearNoise(x, z, loudness) {
     if (this.state === 'dormant' || this.state === 'chase') return;
+    if (this.level && this.level.enemyMode === 'blind') loudness *= 1.8;
     const d = dist(this.pos.x, this.pos.z, x, z);
     if (d > loudness) return;
     this.lastKnown = { x, z };
