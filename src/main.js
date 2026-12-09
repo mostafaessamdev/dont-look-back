@@ -653,7 +653,7 @@ class Game {
       const isBattery = it.data.type === 'battery' || k.indexOf('battery') === 0;
       if (isBattery) {
         // batteries top the torch up instead of sitting in the key list
-        this.player.battery = Math.min(1, this.player.battery + 0.55);
+        this.player.battery = Math.min(1, this.player.battery + 0.75);
         if (this.player.battery > 0 && !this.player.torchOn) this.player.torchOn = true;
         this.ui.setBattery(this.player.battery);
       } else {
