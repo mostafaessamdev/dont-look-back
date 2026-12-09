@@ -346,13 +346,14 @@ class Game {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Tab') e.preventDefault();
       this.keys[e.code] = true;
+      if (e.repeat) return;
       if (e.code === 'Escape') { this.onEscape(); return; }
       if (this.state.mode !== 'playing') {
         if (this.ui.docOpen && (e.code === 'KeyE' || e.code === 'Escape')) this.closeDoc();
         return;
       }
       if (this.ui.docOpen) { if (e.code === 'KeyE' || e.code === 'Escape') this.closeDoc(); return; }
-      if (e.code === 'KeyE') this.interact();
+      if (e.code === 'KeyE' || e.key === 'e' || e.key === 'E') this.interact();
       if (e.code === 'KeyF') this.player.toggleTorch(this.audio);
       if (e.code === 'KeyQ') this.toggleHide();
     });
@@ -371,7 +372,11 @@ class Game {
     });
     document.addEventListener('pointerlockchange', () => {
       if (this.touch && this.touch.active) return;
-      if (this.state.mode === 'playing' && document.pointerLockElement !== this.canvas && !this.ui.docOpen) {
+      if (document.pointerLockElement === this.canvas) { this.hadLock = true; return; }
+      // only pause when we actually had the lock and lost it: a lock request
+      // that never landed used to drop the game into a frozen pause state
+      if (this.hadLock && this.state.mode === 'playing' && !this.ui.docOpen) {
+        this.hadLock = false;
         this.pause();
       }
     });
@@ -606,6 +611,17 @@ class Game {
   }
 
   interact() {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (this._lastInteract && now - this._lastInteract < 160) return;
+    this._lastInteract = now;
+    try { this._interact(); }
+    catch (err) {
+      console.error('interact failed', err);
+      this.ui.toast('That did not work. (' + ((err && err.message) || err) + ')', 3200);
+    }
+  }
+
+  _interact() {
     const t = this.player.target;
     if (!t) return;
     if (t.kind === 'door') {
@@ -633,9 +649,20 @@ class Game {
       it.taken = true;
       it.group.visible = false;
       this.state.taken.push(it.data.id);
-      this.state.inventory.push(it.data.key || it.data.id);
+      const k = it.data.key || it.data.id;
+      const isBattery = it.data.type === 'battery' || k.indexOf('battery') === 0;
+      if (isBattery) {
+        // batteries top the torch up instead of sitting in the key list
+        this.player.battery = Math.min(1, this.player.battery + 0.55);
+        if (this.player.battery > 0 && !this.player.torchOn) this.player.torchOn = true;
+        this.ui.setBattery(this.player.battery);
+      } else {
+        this.state.inventory.push(k);
+      }
       this.audio.pickup();
-      this.ui.toast('Picked up: ' + it.data.name);
+      this.ui.toast(isBattery
+        ? 'Battery: ' + Math.round(this.player.battery * 100) + '%'
+        : 'Picked up: ' + it.data.name);
       this.refreshInventory();
       if (it.data.key === 'maintKey' && this.state.objective === 'start') {
         this.setObjective('power');
