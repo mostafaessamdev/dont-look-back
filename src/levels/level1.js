@@ -331,6 +331,8 @@ export function buildLevel1() {
 
   return {
     id: 'level1',
+    // permanent floor of light: the level never goes black, torch or not
+    ambient: { color: 0x6f88b4, intensity: 1.45, sky: 0x7f96bd, ground: 0x232a36, hemi: 1.25, strip: { color: 0x9fb6d8, intensity: 30, gap: 13 } },
     title: 'The Abandoned Apartment',
     name: 'The Abandoned Apartment',
     next: 'level2',
