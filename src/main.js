@@ -144,19 +144,73 @@ class Game {
   }
 
   addBaseLights() {
-    this.scene.add(new THREE.AmbientLight(0x1b2436, 0.34));
-    const hemi = new THREE.HemisphereLight(0x243450, 0x0a0c10, 0.34);
-    this.scene.add(hemi);
+    // The game never goes fully dark. Every level keeps a floor of ambient
+    // light - moonlight through the windows plus faint emergency strips in the
+    // corridors - so you can always read walls and doorways and walk, even with
+    // a dead torch. Detail and anything past ~10 m still needs the torch.
+    if (this.baseLights) {
+      for (const o of this.baseLights) {
+        this.scene.remove(o);
+        if (o.geometry) o.geometry.dispose();
+        if (o.material && o.material.dispose) o.material.dispose();
+      }
+      this.baseLights.length = 0;
+    }
+    this.baseLights = [];
+    const add = (o) => { this.baseLights.push(o); this.scene.add(o); return o; };
+
+    const amb = (this.level && this.level.ambient) || {};
+    const hemi = add(new THREE.HemisphereLight(
+      amb.sky ?? 0x243450, amb.ground ?? 0x0a0c10, amb.hemi ?? 0.34));
+    add(new THREE.AmbientLight(amb.color ?? 0x1b2436, amb.intensity ?? 0.34));
+
+    // emergency strips: a low emissive bar on the corridor wall with a weak
+    // point light at its foot. never switched off, never tied to the breaker.
+    const strip = amb.strip || {};
+    const sc = strip.color ?? 0x93a9c6;
+    const si = strip.intensity ?? 5;
+    const gap = strip.gap ?? 13;
+    const mats = { basic: new THREE.MeshBasicMaterial({ color: sc }) };
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    let placed = 0;
+    const corridors = [];
+    for (const r of (this.level && this.level.rooms) || []) {
+      if (r.corridor || r.id === 'corridor') corridors.push(r);
+    }
+    if (!corridors.length && this.level && this.level.corridor) corridors.push(this.level.corridor);
+    for (const c of corridors) {
+      const ax = (c.x1 - c.x0) >= (c.z1 - c.z0) ? 'x' : 'z';
+      const a0 = ax === 'x' ? c.x0 : c.z0;
+      const a1 = ax === 'x' ? c.x1 : c.z1;
+      const w0 = ax === 'x' ? c.z0 : c.x0;
+      const mid = ax === 'x' ? (c.z0 + c.z1) / 2 : (c.x0 + c.x1) / 2;
+      const n = Math.max(2, Math.round((a1 - a0) / gap));
+      const step = (a1 - a0) / n;
+      for (let i = 0; i < n; i++) {
+        if (placed >= 10) break;
+        const t = a0 + step * (i + 0.5);
+        const wall = i % 2 ? w0 + 0.05 : (ax === 'x' ? c.z1 : c.x1) - 0.05;
+        const bar = add(new THREE.Mesh(geo, mats.basic));
+        bar.scale.set(ax === 'x' ? 1.4 : 0.05, 0.055, ax === 'x' ? 0.05 : 1.4);
+        if (ax === 'x') bar.position.set(t, 0.36, wall);
+        else bar.position.set(wall, 0.36, t);
+        const pl = add(new THREE.PointLight(sc, si, 13, 2));
+        if (ax === 'x') pl.position.set(t, 0.55, mid);
+        else pl.position.set(mid, 0.55, t);
+        placed++;
+      }
+    }
+
     // open-air levels need a sky term: point lights die off long before they
     // reach the far side of a roof, so moonlight is a sky + one soft key
     if (this.level && this.level.skyLight) {
-      this.scene.add(new THREE.HemisphereLight(0x54689a, 0x0e1218, this.level.skyLight));
+      add(new THREE.HemisphereLight(0x54689a, 0x0e1218, this.level.skyLight));
       const key = new THREE.DirectionalLight(0xa8bcdd, 0.62);
       key.position.set(-28, 44, 18);
-      this.scene.add(key);
+      add(key);
       const fill = new THREE.DirectionalLight(0x6f86b8, 0.22);
       fill.position.set(34, 20, -26);
-      this.scene.add(fill);
+      add(fill);
     }
   }
 
