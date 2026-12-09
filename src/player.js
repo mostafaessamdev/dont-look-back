@@ -146,7 +146,7 @@ export class Player {
 
     // flashlight battery
     if (this.torchOn && this.battery > 0) {
-      this.battery = clamp(this.battery - dt * 0.0072, 0, 1);
+      this.battery = clamp(this.battery - dt * 0.0036, 0, 1);
       if (this.battery === 0) { this.torchOn = false; if (audio) audio.click(); }
     }
     const flick = this.battery < 0.18 ? (0.55 + 0.45 * Math.sin(performance.now() * 0.02)) : 1;
