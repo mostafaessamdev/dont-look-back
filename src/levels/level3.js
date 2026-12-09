@@ -96,6 +96,8 @@ export function buildLevel3() {
 
   return {
     id: 'level3',
+    // permanent floor of light: the level never goes black, torch or not
+    ambient: { color: 0x5f9aa4, intensity: 1.90, sky: 0x6fa9b2, ground: 0x1b2426, hemi: 1.60, strip: { color: 0x62a9b0, intensity: 34, gap: 12 } },
     title: 'The Flooded Sublevel',
     name: 'The Flooded Sublevel',
     next: 'level4',
