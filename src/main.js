@@ -42,7 +42,7 @@ class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.applySettings();
@@ -585,7 +585,7 @@ class Game {
     this.updateDust(dt, time);
     this.events.update(dt, this.player, this.camera);
     this.audio.update(dt, this.player);
-    this.audio.updateListener(this.camera);
+    if (Number.isFinite(this.camera.position.x) && Number.isFinite(this.camera.position.z)) this.audio.updateListener(this.camera);
     this.post.render(this.scene, this.camera, time);
   }
 
@@ -720,6 +720,7 @@ class Game {
       const near = clamp(1 - d / 17, 0, 1);
       target = this.enemy.state === 'chase' ? Math.max(0.55, near) : near * 0.55;
       if (this.enemy.state === 'search' || this.enemy.state === 'investigate') target = Math.max(target, 0.3);
+      if (!Number.isFinite(target)) target = 0;
     }
     this.audio.setTension(target);
     this.post.finalMat.uniforms.redPulse.value += ((target > 0.6 ? (target - 0.6) * 0.9 : 0) - this.post.finalMat.uniforms.redPulse.value) * Math.min(1, dt * 2);
