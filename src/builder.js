@@ -1,0 +1,521 @@
+import * as THREE from 'three';
+import { getMaterial, emissiveMaterial } from './materials.js';
+import { getTexture } from './textures.js';
+import { clamp } from './util.js';
+
+const WALL_T = 0.17;
+const DOOR_H = 2.06;
+
+const matCache = new Map();
+function mat(name, rx, ry, tint) {
+  const key = name + '|' + rx.toFixed(1) + '|' + ry.toFixed(1) + '|' + (tint || '');
+  if (matCache.has(key)) return matCache.get(key);
+  const base = getMaterial(name, tint);
+  const m = base.clone();
+  if (m.map) { m.map = m.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(rx, ry); }
+  if (m.bumpMap) { m.bumpMap = m.bumpMap.clone(); m.bumpMap.needsUpdate = true; m.bumpMap.repeat.set(rx, ry); }
+  matCache.set(key, m);
+  return m;
+}
+
+function box(w, h, d, material, x = 0, y = 0, z = 0, shadow = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = shadow; m.receiveShadow = true;
+  return m;
+}
+function plane(w, h, material) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  m.receiveShadow = true;
+  return m;
+}
+
+// ------------------------------------------------------------------ props
+function propMesh(type, p, level) {
+  const g = new THREE.Group();
+  const colliders = [];
+  let mount = 0;
+  const add = (x0, z0, x1, z1) => colliders.push({ x0, z0, x1, z1, enabled: true });
+  const wood = () => mat('wood', 1.2, 1.2);
+  const fabric = () => mat('fabric', 1.4, 1.4);
+  const metal = () => mat('metal', 1, 1);
+  const paper = () => mat('paper', 1, 1);
+
+  switch (type) {
+    case 'bed': {
+      const w = 1.36, d = 1.98, h = 0.52;
+      g.add(box(w, 0.26, d, wood(), 0, 0.24, 0));
+      g.add(box(w - 0.1, 0.2, d - 0.16, fabric(), 0, h - 0.06, 0.02));
+      g.add(box(w, 0.9, 0.09, wood(), 0, 0.45, -d / 2 + 0.02));
+      if (!p.bare) g.add(box(w - 0.3, 0.14, 0.42, mat('fabric', 1, 1, 0xd8d2c4), 0, h + 0.04, -d / 2 + 0.3));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'wardrobe': {
+      const w = 1.16, d = 0.58, h = 2.06;
+      g.add(box(w, h, d, wood(), 0, h / 2, 0));
+      g.add(box(0.02, h - 0.12, 0.02, metal(), w * 0.24, h / 2, d / 2 + 0.01));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'table': {
+      const w = 1.5, d = 0.92, h = 0.75;
+      g.add(box(w, 0.06, d, wood(), 0, h, 0));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1])
+        g.add(box(0.07, h, 0.07, wood(), sx * (w / 2 - 0.08), h / 2, sz * (d / 2 - 0.08)));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'desk': {
+      const w = 1.7, d = 0.8, h = 0.76;
+      g.add(box(w, 0.05, d, wood(), 0, h, 0));
+      g.add(box(0.6, 0.5, d - 0.1, wood(), -w / 2 + 0.34, h - 0.3, 0));
+      for (const sx of [-1, 1]) g.add(box(0.06, h, 0.06, wood(), sx * (w / 2 - 0.05), h / 2, d / 2 - 0.06));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'chair': {
+      const w = 0.46, d = 0.46;
+      g.add(box(w, 0.05, d, wood(), 0, 0.45, 0));
+      g.add(box(w, 0.5, 0.05, wood(), 0, 0.7, -d / 2 + 0.02));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1])
+        g.add(box(0.05, 0.45, 0.05, wood(), sx * (w / 2 - 0.04), 0.22, sz * (d / 2 - 0.04)));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'sofa': {
+      const w = 1.95, d = 0.88, h = 0.44;
+      g.add(box(w, 0.32, d, fabric(), 0, 0.26, 0));
+      g.add(box(w, 0.5, 0.2, fabric(), 0, 0.52, -d / 2 + 0.1));
+      for (const sx of [-1, 1]) g.add(box(0.18, 0.28, d, fabric(), sx * (w / 2 - 0.09), 0.5, 0));
+      g.add(box(w - 0.2, 0.12, d - 0.16, fabric(), 0, h, 0.02));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'fridge': {
+      const w = 0.7, d = 0.66, h = 1.78;
+      g.add(box(w, h, d, metal(), 0, h / 2, 0));
+      g.add(box(0.03, 0.5, 0.03, metal(), w / 2 - 0.06, h * 0.62, d / 2 + 0.02));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'kitchenCounter': {
+      const w = 2.2, d = 0.64, h = 0.9;
+      g.add(box(w, h, d, mat('wood', 1.4, 1), 0, h / 2, 0));
+      g.add(box(w + 0.04, 0.05, d + 0.03, mat('tile', 2, 1), 0, h + 0.02, 0));
+      g.add(box(0.5, 0.03, 0.4, metal(), -w / 2 + 0.4, h + 0.05, 0));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'toilet': {
+      g.add(box(0.38, 0.4, 0.6, mat('tile', 0.6, 0.6, 0xe8e6e0), 0, 0.2, 0.05));
+      g.add(box(0.42, 0.22, 0.16, mat('tile', 0.6, 0.6, 0xe8e6e0), 0, 0.5, -0.24));
+      add(-0.21, -0.3, 0.21, 0.36);
+      break;
+    }
+    case 'sink': {
+      g.add(box(0.72, 0.14, 0.46, mat('tile', 0.7, 0.5, 0xece9e2), 0, 0.86, 0));
+      g.add(box(0.08, 0.16, 0.08, metal(), 0, 1.0, -0.14));
+      add(-0.36, -0.23, 0.36, 0.23);
+      break;
+    }
+    case 'bathtub': {
+      const w = 1.68, d = 0.74;
+      g.add(box(w, 0.52, d, mat('tile', 1.6, 0.8, 0xe4e1da), 0, 0.26, 0));
+      g.add(box(w - 0.14, 0.06, d - 0.14, mat('tile', 1.4, 0.7, 0xcfccc4), 0, 0.5, 0));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'shelf': {
+      const w = 0.92, d = 0.34, h = 1.92;
+      for (let i = 0; i < 4; i++) g.add(box(w, 0.04, d, wood(), 0, 0.35 + i * 0.5, 0));
+      for (const sx of [-1, 1]) g.add(box(0.05, h, d, wood(), sx * (w / 2 - 0.02), h / 2, 0));
+      g.add(box(w, h, 0.03, wood(), 0, h / 2, -d / 2 + 0.02));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'boxes': {
+      const s = 0.62 + (p.rot ? 0.1 : 0);
+      g.add(box(s, s * 0.9, s, mat('paper', 1, 1, 0xa89a80), 0, s * 0.45, 0));
+      g.add(box(s * 0.7, s * 0.6, s * 0.7, mat('paper', 1, 1, 0x9a8c74), s * 0.55, s * 0.3, s * 0.2));
+      add(-s / 2, -s / 2, s + s * 0.5, s / 2 + s * 0.4);
+      break;
+    }
+    case 'radiator': {
+      g.add(box(1.0, 0.5, 0.12, mat('rust', 1, 0.6), 0, 0.55, 0));
+      add(-0.5, -0.1, 0.5, 0.1);
+      break;
+    }
+    case 'bench': {
+      g.add(box(1.7, 0.08, 0.42, wood(), 0, 0.44, 0));
+      for (const sx of [-1, 1]) g.add(box(0.08, 0.44, 0.36, metal(), sx * 0.72, 0.22, 0));
+      add(-0.85, -0.21, 0.85, 0.21);
+      break;
+    }
+    case 'plant': {
+      g.add(box(0.34, 0.36, 0.34, mat('tile', 0.4, 0.4, 0x6a5a4a), 0, 0.18, 0));
+      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), mat('fabric', 1, 1, 0x2f3a28));
+      leaf.position.y = 0.62; leaf.castShadow = true; g.add(leaf);
+      add(-0.2, -0.2, 0.2, 0.2);
+      break;
+    }
+    case 'rug': {
+      const m = plane(2.4, 1.7, mat('carpet', 1.6, 1.2, 0x6a4a42));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.012; g.add(m);
+      break;
+    }
+    case 'tv': {
+      g.add(box(0.9, 0.56, 0.07, mat('metal', 1, 1, 0x1a1a1e), 0, 0.9, 0));
+      g.add(box(0.7, 0.06, 0.4, wood(), 0, 0.6, 0.1));
+      add(-0.45, -0.2, 0.45, 0.3);
+      break;
+    }
+    case 'lamp': {
+      g.add(box(0.3, 0.03, 0.3, metal(), 0, 0.02, 0));
+      g.add(box(0.04, 1.5, 0.04, metal(), 0, 0.76, 0));
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.24, 12, 1, true), mat('fabric', 1, 1, 0xbfb49c));
+      shade.position.y = 1.52; g.add(shade);
+      add(-0.16, -0.16, 0.16, 0.16);
+      break;
+    }
+    case 'nightstand': {
+      const w = 0.5, d = 0.44, h = 0.6;
+      g.add(box(w, h, d, wood(), 0, h / 2, 0));
+      g.add(box(w - 0.08, 0.02, 0.02, metal(), 0, h * 0.7, d / 2));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'window': {
+      const w = 1.5, h = 1.35; mount = 1.45;
+      const frame = box(w + 0.14, h + 0.14, 0.1, mat('wood', 1.4, 1.4, 0x3a3228), 0, 0, 0, false);
+      g.add(frame);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ color: 0x16202c, emissive: 0x0e1826, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.2 }));
+      glass.position.z = 0.04; g.add(glass);
+      const bars = new THREE.Group();
+      bars.add(box(0.03, h, 0.03, mat('metal', 1, 1), 0, 0, 0.05, false));
+      bars.add(box(w, 0.03, 0.03, mat('metal', 1, 1), 0, 0, 0.05, false));
+      g.add(bars);
+      break;
+    }
+    case 'mirror': {
+      mount = 1.6;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.1),
+        new THREE.MeshStandardMaterial({ color: 0x8f9498, roughness: 0.08, metalness: 0.95 }));
+      g.add(m);
+      g.add(box(0.78, 1.18, 0.05, mat('wood', 1, 1, 0x2e2820), 0, 0, -0.03, false));
+      break;
+    }
+    case 'bulletin': {
+      mount = 1.55;
+      g.add(box(1.1, 0.8, 0.05, mat('wood', 1, 1, 0x4a3a28), 0, 0, 0, false));
+      for (let i = 0; i < 5; i++) {
+        const p2 = plane(0.22, 0.3, paper());
+        p2.position.set(-0.38 + (i % 3) * 0.36, 0.16 - Math.floor(i / 3) * 0.34, 0.03);
+        p2.rotation.z = (Math.random() - 0.5) * 0.2;
+        g.add(p2);
+      }
+      break;
+    }
+    case 'firehose': {
+      mount = 1.3;
+      g.add(box(0.5, 0.7, 0.22, mat('metal', 1, 1, 0x8a2a22), 0, 0, 0, false));
+      break;
+    }
+    case 'pipes': {
+      for (let i = 0; i < 3; i++) {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 8), mat('rust', 1, 3));
+        c.position.set(0, 1.7, -0.2 + i * 0.2);
+        c.rotation.z = Math.PI / 2; c.castShadow = true;
+        g.add(c);
+      }
+      break;
+    }
+    case 'panel': {
+      mount = 1.45;
+      g.add(box(0.72, 0.9, 0.16, mat('metal', 1, 1, 0x5a5f58), 0, 0, 0, false));
+      const glow = box(0.1, 0.03, 0.02, emissiveMaterial(0xff3322, 0.4), -0.22, 0.3, 0.1, false);
+      g.add(glow);
+      for (let i = 0; i < 6; i++) g.add(box(0.08, 0.14, 0.05, mat('metal', 1, 1, 0x2a2a2a), -0.22 + (i % 3) * 0.2, 0.1 - Math.floor(i / 3) * 0.2, 0.09, false));
+      break;
+    }
+    case 'elevator': {
+      const frame = box(0.14, 2.3, 1.5, mat('metal', 1, 1, 0x3a3a3e), 0, 1.15, 0, false);
+      g.add(frame);
+      const left = box(0.06, 2.1, 0.68, mat('metal', 1, 1.3, 0x2a2a30), -0.02, 1.05, -0.35, false);
+      const right = box(0.06, 2.1, 0.68, mat('metal', 1, 1.3, 0x2a2a30), -0.02, 1.05, 0.35, false);
+      g.add(left); g.add(right);
+      g.userData.left = left; g.userData.right = right;
+      const sign = box(0.06, 0.3, 0.5, emissiveMaterial(0x22ff77, 0.35), -0.06, 2.45, 0, false);
+      g.add(sign);
+      break;
+    }
+    case 'stairdoor': {
+      g.add(box(0.1, 2.1, 1.1, mat('door', 1, 1.8, 0x4a4a42), 0, 1.05, 0, false));
+      for (let i = 0; i < 6; i++) {
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 10), mat('rust', 1, 1));
+        link.position.set(0.08, 1.1 - i * 0.13, 0.0);
+        link.rotation.y = Math.PI / 2;
+        link.rotation.x = i % 2 ? 0.6 : -0.6;
+        g.add(link);
+      }
+      break;
+    }
+    case 'candle': {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.16, 8), mat('paper', 1, 1, 0xd8cfb8));
+      c.position.y = 0.08; g.add(c);
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), emissiveMaterial(0xffa040, 3));
+      f.position.y = 0.2; g.add(f);
+      const li = new THREE.PointLight(0xffa040, 1.4, 4.5, 2);
+      li.position.y = 0.24; g.add(li);
+      break;
+    }
+    case 'document': {
+      const pp = plane(0.21, 0.29, paper());
+      pp.rotation.x = -Math.PI / 2; pp.rotation.z = (Math.random() - 0.5) * 0.5;
+      g.add(pp);
+      break;
+    }
+    default: break;
+  }
+  g.position.set(p.x, 0, p.z);
+  g.rotation.y = p.rot || 0;
+  g.position.y = p.y !== undefined ? p.y : mount;
+  // world-space colliders
+  const cos = Math.cos(p.rot || 0), sin = Math.sin(p.rot || 0);
+  const world = colliders.map((c) => {
+    const pts = [[c.x0, c.z0], [c.x1, c.z0], [c.x0, c.z1], [c.x1, c.z1]].map(([x, z]) => [x * cos + z * sin + p.x, -x * sin + z * cos + p.z]);
+    const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
+    return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs), enabled: true, solid: true };
+  });
+  return { group: g, colliders: world };
+}
+
+// ------------------------------------------------------------------ doors
+function buildDoor(d) {
+  const grp = new THREE.Group();
+  grp.position.set(d.x, 0, d.z);
+  const w = d.w, h = DOOR_H;
+  const leafGrp = new THREE.Group();
+  const leaf = box(w - 0.06, h - 0.04, 0.055, mat(d.type === 'metal' ? 'door' : 'wood', 1, 1.8, d.type === 'metal' ? 0x54544c : 0x5a4430), (w - 0.06) / 2, h / 2, 0);
+  leafGrp.add(leaf);
+  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), mat('metal', 1, 1, 0xb0a890));
+  handle.position.set(w - 0.18, 1.02, 0.07); leafGrp.add(handle);
+  if (d.number) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#c8b98a'; ctx.font = 'bold 76px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(d.number, 64, 66);
+    const t = new THREE.CanvasTexture(c);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
+    pl.position.set(w * 0.5, 1.55, 0.035); leafGrp.add(pl);
+  }
+  if (d.axis === 'x') { grp.rotation.y = 0; leafGrp.position.x = -w / 2; }
+  else { grp.rotation.y = Math.PI / 2; leafGrp.position.x = -w / 2; }
+  grp.add(leafGrp);
+  // frame
+  const fr = box(w + 0.12, 0.1, 0.24, mat('wood', 1, 1, 0x2e2418), 0, h + 0.03, 0, false);
+  if (d.axis !== 'x') fr.rotation.y = Math.PI / 2;
+  grp.add(fr);
+  return { group: grp, leafGrp, leaf, open: false, angle: 0 };
+}
+
+// ------------------------------------------------------------------ world
+export function buildWorld(level, quality) {
+  const root = new THREE.Group();
+  const colliders = [];
+  const doors = [];
+  const lightObjs = [];
+  const interactables = [];
+  const props = [];
+
+  // ---- walls
+  const seen = new Set();
+  const wallMatCache = new Map();
+  const addWall = (x1, z1, x2, z2, h, name) => {
+    const key = [x1, z1, x2, z2, h].map((v) => v.toFixed(2)).join(',');
+    if (seen.has(key)) return;
+    seen.add(key);
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    if (len < 0.02) return;
+    const horizontal = Math.abs(z2 - z1) < 0.001;
+    const matName = name || 'plaster';
+    const material = mat(matName, Math.max(1, len / 2.2), Math.max(1, h / 2.2));
+    const mesh = box(horizontal ? len : WALL_T, h, horizontal ? WALL_T : len, material,
+      (x1 + x2) / 2, h / 2, (z1 + z2) / 2);
+    root.add(mesh);
+    colliders.push({
+      x0: Math.min(x1, x2) - WALL_T / 2, x1: Math.max(x1, x2) + WALL_T / 2,
+      z0: Math.min(z1, z2) - WALL_T / 2, z1: Math.max(z1, z2) + WALL_T / 2, enabled: true, wall: true,
+    });
+  };
+  const addLintel = (x1, z1, x2, z2, h, name) => {
+    const horizontal = Math.abs(z2 - z1) < 0.001;
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const lh = h - DOOR_H;
+    if (lh <= 0.02) return;
+    const material = mat(name || 'plaster', Math.max(1, len / 2.2), Math.max(1, lh / 2.2));
+    const mesh = box(horizontal ? len : WALL_T, lh, horizontal ? WALL_T : len, material,
+      (x1 + x2) / 2, DOOR_H + lh / 2, (z1 + z2) / 2);
+    root.add(mesh);
+  };
+
+  for (const r of level.rooms) {
+    const sides = [
+      { side: 'z0', a: [r.x0, r.z0], b: [r.x1, r.z0] },
+      { side: 'z1', a: [r.x0, r.z1], b: [r.x1, r.z1] },
+      { side: 'x0', a: [r.x0, r.z0], b: [r.x0, r.z1] },
+      { side: 'x1', a: [r.x1, r.z0], b: [r.x1, r.z1] },
+    ];
+    for (const s of sides) {
+      const gaps = (r.doors || []).filter((d) => d.side === s.side)
+        .map((d) => ({ c: d.at, w: d.w })).sort((p, q) => p.c - q.c);
+      const start = s.side === 'z0' || s.side === 'z1' ? r.x0 : r.z0;
+      const end = s.side === 'z0' || s.side === 'z1' ? r.x1 : r.z1;
+      let cur = start;
+      for (const gp of gaps) {
+        const g0 = gp.c - gp.w / 2, g1 = gp.c + gp.w / 2;
+        if (g0 > cur + 0.02) {
+          if (s.side === 'z0' || s.side === 'z1') addWall(cur, s.a[1], g0, s.a[1], r.h + 0.25, r.wall);
+          else addWall(s.a[0], cur, s.a[0], g0, r.h + 0.25, r.wall);
+        }
+        if (s.side === 'z0' || s.side === 'z1') addLintel(g0, s.a[1], g1, s.a[1], r.h + 0.25, r.wall);
+        else addLintel(s.a[0], g0, s.a[0], g1, r.h + 0.25, r.wall);
+        cur = g1;
+      }
+      if (cur < end - 0.02) {
+        if (s.side === 'z0' || s.side === 'z1') addWall(cur, s.a[1], end, s.a[1], r.h + 0.25, r.wall);
+        else addWall(s.a[0], cur, s.a[0], end, r.h + 0.25, r.wall);
+      }
+    }
+
+    // floor
+    const w = r.x1 - r.x0, d = r.z1 - r.z0;
+    const fm = mat(r.floor || 'floor', Math.max(1, w / 2.4), Math.max(1, d / 2.4));
+    const floor = plane(w, d, fm);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
+    root.add(floor);
+    // ceiling
+    const cm = mat('ceiling', Math.max(1, w / 2.4), Math.max(1, d / 2.4));
+    const ceil = plane(w, d, cm);
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.set((r.x0 + r.x1) / 2, r.ceilH || r.h, (r.z0 + r.z1) / 2);
+    root.add(ceil);
+  }
+
+  // ---- doors
+  for (const d of level.doors) {
+    const built = buildDoor(d);
+    root.add(built.group);
+    const w = d.w;
+    const col = d.axis === 'x'
+      ? { x0: d.x - w / 2, x1: d.x + w / 2, z0: d.z - 0.09, z1: d.z + 0.09, enabled: true, doorBlock: true }
+      : { x0: d.x - 0.09, x1: d.x + 0.09, z0: d.z - w / 2, z1: d.z + w / 2, enabled: true, doorBlock: true };
+    colliders.push(col);
+    const obj = { data: d, built, collider: col, state: 'closed', locked: !!d.locked };
+    doors.push(obj);
+    interactables.push({
+      object: built.leaf, kind: 'door', ref: obj, label: d.label || 'Door',
+      getLabel: () => {
+        if (obj.state === 'open') return 'Close';
+        if (obj.locked) return 'Locked';
+        return 'Open';
+      },
+    });
+  }
+
+  // ---- props
+  for (const p of level.props) {
+    const built = propMesh(p.type, p, level);
+    root.add(built.group);
+    for (const c of built.colliders) colliders.push(c);
+    props.push({ data: p, built });
+    if (p.hide) {
+      interactables.push({ object: built.group, kind: 'hide', ref: p, label: 'Hide inside' });
+    }
+    if (p.type === 'panel') interactables.push({ object: built.group, kind: 'panel', ref: p, label: 'Breaker panel' });
+    if (p.type === 'elevator') interactables.push({ object: built.group, kind: 'elevator', ref: p, label: 'Elevator' });
+    if (p.type === 'stairdoor') interactables.push({ object: built.group, kind: 'stairdoor', ref: p, label: 'Stairwell door' });
+    if (p.type === 'document' && p.item) {
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ visible: false }));
+      pick.position.set(p.x, (p.y !== undefined ? p.y : 0.9) + 0.02, p.z);
+      root.add(pick);
+      interactables.push({ object: pick, kind: 'document', ref: p, label: 'Read' });
+    }
+  }
+
+  // ---- items
+  const itemObjs = [];
+  for (const it of level.items) {
+    const g = new THREE.Group();
+    g.position.set(it.x, it.y || 0.4, it.z);
+    let mesh;
+    if (it.type === 'key') {
+      mesh = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), mat('metal', 1, 1, 0xc8a860));
+      mesh.rotation.x = Math.PI / 2;
+      const shaft = box(0.012, 0.012, 0.1, mat('metal', 1, 1, 0xc8a860), 0, 0, 0.07);
+      g.add(shaft);
+    } else if (it.type === 'card') {
+      mesh = box(0.09, 0.005, 0.055, new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.4, metalness: 0.2, emissive: 0x222018, emissiveIntensity: 0.4 }));
+    } else {
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.09, 10),
+        new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.35, metalness: 0.7, emissive: 0x0a0c10 }));
+    }
+    g.add(mesh);
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 6),
+      new THREE.MeshBasicMaterial({ visible: false }));
+    g.add(pick);
+    root.add(g);
+    const obj = { data: it, group: g, taken: false, pick };
+    itemObjs.push(obj);
+    interactables.push({
+      object: pick, kind: 'item', ref: obj, label: it.name,
+      getLabel: () => it.name,
+    });
+  }
+
+  // ---- lights
+  for (const L of level.lights) {
+    const g = new THREE.Group();
+    g.position.set(L.x, L.y || 2.8, L.z);
+    let light = null;
+    if (L.type === 'fluorescent') {
+      const tube = box(1.15, 0.07, 0.14, emissiveMaterial(0xdfe9ff, 0.02), 0, 0, 0, false);
+      const hood = box(1.3, 0.1, 0.28, mat('metal', 1, 1, 0x9a9a94), 0, 0.09, 0, false);
+      g.add(tube); g.add(hood);
+      light = new THREE.PointLight(0xcfdcff, 0, 12, 1.9);
+      light.position.y = -0.1;
+      g.add(light);
+      L._tube = tube;
+    } else if (L.type === 'bulb') {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), emissiveMaterial(L.color || 0xffd8a0, 2.5));
+      g.add(b);
+      light = new THREE.PointLight(L.color || 0xffd8a0, L.intensity || 1.5, 11, 1.8);
+      g.add(light);
+    } else if (L.type === 'exit') {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#06120a'; ctx.fillRect(0, 0, 128, 64);
+      ctx.fillStyle = L.color === 0x66ff88 ? '#7dffa8' : '#ff5a48';
+      ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('EXIT', 64, 34);
+      const t = new THREE.CanvasTexture(c);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2),
+        new THREE.MeshBasicMaterial({ map: t, transparent: false }));
+      sign.rotation.y = L.x > 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.add(sign);
+      light = new THREE.PointLight(L.color === 0x66ff88 ? 0x55ff88 : 0xff2a1a, 0.55, 3.6, 2);
+      g.add(light);
+    } else if (L.type === 'moon') {
+      light = new THREE.PointLight(0x6b86b8, 2.6, 9, 1.6);
+      light.position.y = 0.4;
+      g.add(light);
+    }
+    root.add(g);
+    lightObjs.push({ data: L, group: g, light, baseIntensity: L.intensity || (L.type === 'fluorescent' ? 9 : L.type === 'bulb' ? 9 : L.type === 'exit' ? 1.6 : 1), flick: Math.random() * 10, on: !L.power, tube: L._tube });
+  }
+
+  return { root, colliders, doors, lights: lightObjs, interactables, items: itemObjs, props };
+}
