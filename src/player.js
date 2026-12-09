@@ -100,6 +100,7 @@ export class Player {
     if (this.sprinting) speed = this.runSpeed;
     if (wantCrouch) speed = this.crouchSpeed;
     if (this.battery <= 0) speed *= 0.94;
+    speed *= (this.speedScale === undefined ? 1 : this.speedScale);
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     let vx = 0, vz = 0;
