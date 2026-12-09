@@ -181,6 +181,8 @@ export function buildLevel2() {
 
   return {
     id: 'level2',
+    // permanent floor of light: the level never goes black, torch or not
+    ambient: { color: 0x4f8a6e, intensity: 1.35, sky: 0x5f9c7d, ground: 0x18211c, hemi: 1.15, strip: { color: 0x49c07e, intensity: 32, gap: 11 } },
     title: "St. Aldric's Hospital",
     name: "St. Aldric's Hospital",
     next: 'level3',
