@@ -119,7 +119,7 @@ const DRAW = {
       ctx.fillStyle = `rgba(140,120,92,${0.05 + rand() * 0.1})`;
       ctx.beginPath(); ctx.arc(x, y, 2 + rand() * 5, 0, 6.2832); ctx.fill();
     }
-    blobs(ctx, SIZE, rand, 24, '48,38,28', 25, 110, 0.2);
+    blobs(ctx, SIZE, rand, 30, '74,58,40', 14, 58, 0.10);
     streaks(ctx, SIZE, rand, 26, '60,46,30', 0.22);
     grain(ctx, SIZE, 20, rand);
   },
@@ -264,7 +264,7 @@ function wear(ctx, size, rand, kind) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
   }
   // peeling paint: jagged patches with a dark lifted edge
-  const patches = kind === 'tile' ? 2 : 7;
+  const patches = kind === 'tile' ? 2 : 4;
   for (let i = 0; i < patches; i++) {
     const cx = rand() * size, cy = rand() * size;
     const rad = size * (0.03 + rand() * 0.09);
@@ -277,10 +277,10 @@ function wear(ctx, size, rand, kind) {
       if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = `rgba(${140 + rand() * 40 | 0},${132 + rand() * 34 | 0},${118 + rand() * 30 | 0},0.55)`;
+    ctx.fillStyle = `rgba(${104 + rand() * 30 | 0},${94 + rand() * 26 | 0},${78 + rand() * 22 | 0},0.30)`;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(22,17,12,0.5)';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(22,17,12,0.35)';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     // a shadow under the lifted edge
     ctx.strokeStyle = 'rgba(0,0,0,0.25)';
