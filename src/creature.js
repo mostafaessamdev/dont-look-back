@@ -262,7 +262,7 @@ export function buildCreature() {
 
   const skull = new THREE.Mesh(headGeometry(), skin);
   skull.position.y = 0.055;
-  skull.scale.set(1, 1.04, 1);
+  skull.scale.set(1.07, 1.10, 1.07);
   skull.castShadow = true; skull.receiveShadow = true;
   headPivot.add(skull);
 
