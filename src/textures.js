@@ -248,6 +248,63 @@ const DRAW = {
   },
 };
 
+
+// shared surface damage: damp blooms, peeling paint, drips and edge grime.
+// called on every wall/floor texture so nothing reads as clean.
+function wear(ctx, size, rand, kind) {
+  // damp blooms
+  for (let i = 0; i < 10; i++) {
+    const x = rand() * size, y = rand() * size * 0.9;
+    const r = size * (0.05 + rand() * 0.16);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(38,30,22,${0.18 + rand() * 0.22})`);
+    g.addColorStop(0.6, 'rgba(52,42,30,0.10)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+  }
+  // peeling paint: jagged patches with a dark lifted edge
+  const patches = kind === 'tile' ? 2 : 7;
+  for (let i = 0; i < patches; i++) {
+    const cx = rand() * size, cy = rand() * size;
+    const rad = size * (0.03 + rand() * 0.09);
+    ctx.beginPath();
+    const steps = 11;
+    for (let k = 0; k <= steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const rr = rad * (0.6 + rand() * 0.7);
+      const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr * 0.8;
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = `rgba(${140 + rand() * 40 | 0},${132 + rand() * 34 | 0},${118 + rand() * 30 | 0},0.55)`;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(22,17,12,0.5)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    // a shadow under the lifted edge
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // drips running down
+  for (let i = 0; i < 14; i++) {
+    const x = rand() * size, y = rand() * size * 0.5;
+    const h = size * (0.08 + rand() * 0.35);
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, 'rgba(30,24,18,0.30)');
+    g.addColorStop(1, 'rgba(30,24,18,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, 1 + rand() * 2.5, h);
+  }
+  // grime creeping up from the floor line
+  const eg = ctx.createLinearGradient(0, size, 0, size * 0.55);
+  eg.addColorStop(0, 'rgba(16,12,9,0.55)');
+  eg.addColorStop(1, 'rgba(16,12,9,0)');
+  ctx.fillStyle = eg;
+  ctx.fillRect(0, size * 0.55, size, size * 0.45);
+}
+
 export function getTexture(name, rep = [1, 1]) {
   const key = name + '|' + rep.join(',');
   if (cache.has(key)) return cache.get(key);
@@ -255,6 +312,7 @@ export function getTexture(name, rep = [1, 1]) {
   const ctx = c.getContext('2d');
   const rand = mulberry32(name.length * 7919 + name.charCodeAt(0) * 131);
   (DRAW[name] || DRAW.concrete)(c, ctx, rand);
+  if (['wallpaper', 'plaster', 'concrete', 'ceiling', 'tile', 'woodFloor'].includes(name)) wear(ctx, SIZE, rand, name);
   const color = tex(c, rep);
   const bump = tex(bumpFrom(c, 0.55), rep, false);
   const out = { color, bump };
