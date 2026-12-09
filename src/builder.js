@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getMaterial, emissiveMaterial } from './materials.js';
 import { getTexture } from './textures.js';
 import { clamp } from './util.js';
+import { dressProp } from './furniture.js';
 
 const WALL_T = 0.17;
 const DOOR_H = 2.06;
@@ -278,6 +279,7 @@ function propMesh(type, p, level) {
     }
     default: break;
   }
+  for (const extra of dressProp(type, p, mat)) g.add(extra);
   g.position.set(p.x, 0, p.z);
   g.rotation.y = p.rot || 0;
   g.position.y = p.y !== undefined ? p.y : mount;
