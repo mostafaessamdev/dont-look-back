@@ -75,6 +75,7 @@ export class UI {
     this._hintT = setTimeout(() => { this.el.hint.style.opacity = '0'; }, ms);
   }
   setKeys(list) { this.el.keys.innerHTML = list.map((k) => `<div class="kitem">${k}</div>`).join(''); }
+  setKeysVisible(v) { this.el.keys.classList.toggle('on', !!v); }
   setFps(v) {
     if (!this.settings.fpsShow) { this.el.fps.classList.add('hidden'); return; }
     this.el.fps.classList.remove('hidden');
