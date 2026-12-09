@@ -1,0 +1,48 @@
+import * as THREE from 'three';
+import { getTexture } from './textures.js';
+
+const cache = new Map();
+
+const SPEC = {
+  concrete:  { tex: 'concrete',  rough: 0.94, metal: 0.0, rep: [2, 1.4], bump: 0.5 },
+  plaster:   { tex: 'plaster',   rough: 0.9,  metal: 0.0, rep: [1.6, 1.2], bump: 0.35 },
+  wallpaper: { tex: 'wallpaper', rough: 0.88, metal: 0.0, rep: [1.8, 1.3], bump: 0.25 },
+  floor:     { tex: 'woodFloor', rough: 0.72, metal: 0.0, rep: [3, 3], bump: 0.3 },
+  carpet:    { tex: 'carpet',    rough: 0.99, metal: 0.0, rep: [3, 3], bump: 0.5 },
+  tile:      { tex: 'tile',      rough: 0.35, metal: 0.0, rep: [2.4, 2.4], bump: 0.3 },
+  ceiling:   { tex: 'ceiling',   rough: 0.96, metal: 0.0, rep: [3, 3], bump: 0.3 },
+  metal:     { tex: 'metal',     rough: 0.55, metal: 0.55, rep: [1, 1], bump: 0.4 },
+  door:      { tex: 'metal',     rough: 0.62, metal: 0.4, rep: [1, 1.6], bump: 0.4 },
+  rust:      { tex: 'rust',      rough: 0.9,  metal: 0.3, rep: [1, 3], bump: 0.6 },
+  wood:      { tex: 'wood',      rough: 0.78, metal: 0.0, rep: [1, 1], bump: 0.3 },
+  paper:     { tex: 'paper',     rough: 1.0,  metal: 0.0, rep: [1, 1], bump: 0.1 },
+  fabric:    { tex: 'fabric',    rough: 1.0,  metal: 0.0, rep: [1, 1], bump: 0.4 },
+};
+
+export function getMaterial(name, tint) {
+  const key = name + (tint || '');
+  if (cache.has(key)) return cache.get(key);
+  const s = SPEC[name] || SPEC.concrete;
+  const { color, bump } = getTexture(s.tex, s.rep);
+  const m = new THREE.MeshStandardMaterial({
+    map: color, bumpMap: bump, bumpScale: s.bump,
+    roughness: s.rough, metalness: s.metal,
+    color: tint || 0xffffff,
+  });
+  cache.set(key, m);
+  return m;
+}
+
+export function emissiveMaterial(hex, intensity = 1.2) {
+  return new THREE.MeshStandardMaterial({
+    color: hex, emissive: hex, emissiveIntensity: intensity, roughness: 0.6, metalness: 0,
+  });
+}
+
+export function setAnisotropy(v) {
+  for (const m of cache.values()) {
+    if (m.map) m.map.anisotropy = v;
+    if (m.bumpMap) m.bumpMap.anisotropy = v;
+    if (m.map) m.map.needsUpdate = true;
+  }
+}
