@@ -1,10 +1,18 @@
 import { buildLevel1 } from './level1.js';
+import { buildLevel2 } from './level2.js';
+import { buildLevel3 } from './level3.js';
+import { buildLevel4 } from './level4.js';
+import { buildLevel5 } from './level5.js';
 
 // Every level returns the same data shape (rooms, doors, props, lights, items,
 // documents, gaps, triggers, hides, decals, start, exit, objectives) so the
 // engine and the enemy AI do not care which one is loaded.
 export const LEVELS = [
   { id: 'level1', build: buildLevel1 },
+  { id: 'level2', build: buildLevel2 },
+  { id: 'level3', build: buildLevel3 },
+  { id: 'level4', build: buildLevel4 },
+  { id: 'level5', build: buildLevel5 },
 ];
 
 export function levelById(id) {
