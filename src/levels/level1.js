@@ -213,6 +213,9 @@ export function buildLevel1() {
   P('shelf', -5.6, 3.2, Math.PI / 2);
   P('document', -3.4, 7.9, 0, { item: 'doc-maint', y: 1.2 });
   I({ id: 'battery3', type: 'battery', x: -1.0, z: 6.0, y: 0.9, name: 'Battery' });
+  // one in plain sight in the corridor so nobody is ever stranded in the dark
+  I({ id: 'battery4', type: 'battery', x: 12.0, z: 0.9, y: 0.9, name: 'Battery' });
+  I({ id: 'battery5', type: 'battery', x: -12.0, z: -0.9, y: 0.9, name: 'Battery' });
 
   // 203
   P('sofa', A203.x0 + 1.8, 3.0, 0);
