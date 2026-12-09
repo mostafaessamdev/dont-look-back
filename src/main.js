@@ -9,6 +9,7 @@ import { UI } from './ui.js';
 import { ScriptedEvents } from './events.js';
 import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js';
 import { clamp, dist } from './util.js';
+import { TouchInput } from './touch.js';
 
 class Game {
   constructor() {
@@ -100,6 +101,14 @@ class Game {
     this.ui.setLoad(0.7, 'waking the building');
 
     this.player = new Player(this.camera, this.world);
+    this.touch = new TouchInput(this);
+    if (this.touch.active) {
+      // phones default to the low tier with auto-downgrade left on; the
+      // settings screen can raise it back up
+      this.ui.settings.quality = 'low';
+      this.ui.settings.shadows = false;
+      this.ui.settings.autoQuality = true;
+    }
     this.player.reset(this.level.start);
 
     this.enemy = new Stalker(this.scene, this.world, this.level, this.audio);
@@ -198,6 +207,7 @@ class Game {
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     this.canvas.addEventListener('click', () => {
+      if (this.touch && this.touch.active) return;
       if (this.state.mode === 'playing' && !this.ui.docOpen && document.pointerLockElement !== this.canvas) {
         this.lockMouse();
       }
@@ -209,6 +219,7 @@ class Game {
       this.player.pitch = clamp(this.player.pitch - e.movementY * s, -1.42, 1.42);
     });
     document.addEventListener('pointerlockchange', () => {
+      if (this.touch && this.touch.active) return;
       if (this.state.mode === 'playing' && document.pointerLockElement !== this.canvas && !this.ui.docOpen) {
         this.pause();
       }
@@ -217,6 +228,7 @@ class Game {
   }
 
   lockMouse() {
+    if (this.touch && this.touch.active) return;
     try { const p = this.canvas.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   }
 
@@ -228,6 +240,7 @@ class Game {
   }
 
   input() {
+    if (this.touch && this.touch.active) return this.touch.input();
     return {
       forward: !!(this.keys.KeyW || this.keys.ArrowUp),
       back: !!(this.keys.KeyS || this.keys.ArrowDown),
@@ -254,6 +267,8 @@ class Game {
     document.getElementById('btnAgain').onclick = () => { clearSave(); this.newGame(); };
     document.getElementById('btnQuitWin').onclick = () => this.toMenu();
   }
+
+  promptKey() { return this.touch && this.touch.active ? 'TAP' : '[E]'; }
 
   refreshContinue() {
     document.getElementById('btnContinue').disabled = !hasSave();
@@ -581,6 +596,7 @@ class Game {
     } else {
       this.updateLights(dt);
     }
+    if (this.touch) this.touch.sync(this.state.mode);
     this.trackPerf(dt);
     this.updateDust(dt, time);
     this.events.update(dt, this.player, this.camera);
@@ -706,10 +722,10 @@ class Game {
     this.ui.setBattery(p.battery);
     this.ui.setStamina(p.stamina);
     const t = p.target;
-    if (p.hidden) this.ui.setPrompt('[E] Come out');
+    if (p.hidden) this.ui.setPrompt(this.promptKey() + ' Come out');
     else if (t) {
       const label = t.getLabel ? t.getLabel() : t.label;
-      this.ui.setPrompt('[E] ' + label);
+      this.ui.setPrompt(this.promptKey() + ' ' + label);
     } else this.ui.setPrompt('');
   }
 
