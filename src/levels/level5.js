@@ -86,6 +86,8 @@ export function buildLevel5() {
 
   return {
     id: 'level5',
+    // permanent floor of light: the level never goes black, torch or not
+    ambient: { color: 0x63809f, intensity: 1.75, sky: 0x7f97c0, ground: 0x232b3a, hemi: 1.45, strip: { color: 0x8fa8c8, intensity: 22, gap: 16 } },
     title: 'The Roof',
     name: 'The Roof',
     next: null,
