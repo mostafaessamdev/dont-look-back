@@ -382,12 +382,13 @@ export class AudioDirector {
     this.amb.gain.linearRampToValueAtTime(this.ambVol, t + time);
   }
 
-  setTension(t) { this.targetTension = clamp(t, 0, 1); }
+  setTension(t) { this.targetTension = Number.isFinite(t) ? clamp(t, 0, 1) : (this.targetTension || 0); }
 
   update(dt, player) {
     if (!this.ready) return;
     this.tension += (this.targetTension - this.tension) * Math.min(1, dt * 1.6);
-    const t = this.tension;
+    const t = Number.isFinite(this.tension) ? this.tension : 0;
+    if (!Number.isFinite(this.tension)) this.tension = 0;
     this.droneGain.gain.value = 0.16 + t * 0.5;
     this.droneFilter.frequency.value = 150 + t * 320;
     this.droneOsc[2].frequency.value = 82 + t * 14;
