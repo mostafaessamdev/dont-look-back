@@ -473,12 +473,16 @@ function buildDoor(d) {
   leafGrp.add(leaf);
   const handle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), mat('metal', 1, 1, 0xb0a890));
   handle.position.set(w - 0.18, 1.02, 0.07); leafGrp.add(handle);
-  if (d.number) {
+  // door numbers: use d.number, else pull the digits out of the label
+  // ("Apartment 101" -> 101) so every numbered door actually shows its plate
+  const numMatch = d.label ? String(d.label).match(/(\d{1,4})/g) : null;
+  const plate = d.number || (numMatch ? numMatch[numMatch.length - 1] : null);
+  if (plate) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#2a2a2a'; ctx.fillRect(0, 0, 128, 128);
     ctx.fillStyle = '#c8b98a'; ctx.font = 'bold 76px Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(d.number, 64, 66);
+    ctx.fillText(String(plate), 64, 66);
     const t = new THREE.CanvasTexture(c);
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }));
     pl.position.set(w * 0.5, 1.55, 0.035); leafGrp.add(pl);
