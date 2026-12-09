@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { levelById, nextLevelId } from './levels/index.js';
 import { buildWorld } from './builder.js';
+import { setAnisotropy } from './materials.js';
 import { Player } from './player.js';
 import { Stalker } from './enemy.js';
 import { AudioDirector } from './audio.js';
@@ -10,6 +11,16 @@ import { ScriptedEvents } from './events.js';
 import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js';
 import { clamp, dist } from './util.js';
 import { TouchInput } from './touch.js';
+
+function disposeTree(root) {
+  root.traverse?.((o) => {
+    if (o.geometry) o.geometry.dispose?.();
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) { if (m.map) m.map.dispose?.(); m.dispose?.(); }
+    }
+  });
+}
 
 class Game {
   constructor() {
@@ -47,6 +58,10 @@ class Game {
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // full anisotropic filtering: without it the tile grout and grime streaks
+    // alias into bands and moire at grazing angles
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy ? this.renderer.capabilities.getMaxAnisotropy() : 4;
+    setAnisotropy(Math.min(16, Math.max(4, maxAniso)));
     this.applySettings();
   }
 
@@ -86,7 +101,12 @@ class Game {
       this.post.enabled = st.post;
       this.post.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
     }
-    if (this.scene && this.scene.fog) this.scene.fog.density = st.fog ? q.fog : 0.0001;
+    if (this.scene && this.scene.fog) {
+      this.scene.fog.density = st.fog ? q.fog * ((this.level && this.level.fogScale) || 1) : 0.0001;
+      // an open-air level fogs to sky, not to black
+      this.scene.fog.color.setHex((this.level && this.level.fogColor) || 0x05070b);
+      if (this.scene.background && this.scene.background.isColor) this.scene.background.setHex((this.level && this.level.fogColor) || 0x05070b);
+    }
     if (this.dust) this.dust.visible = q.dust > 0 && st.post;
     if (this.camera && this.camera.fov !== st.fov) { this.camera.fov = st.fov; this.camera.updateProjectionMatrix(); }
     if (this.audio) this.audio.setVolumes(st.master, st.amb, st.sfx);
@@ -94,6 +114,137 @@ class Game {
     const el = document.getElementById('valScale');
     if (el) el.textContent = scale.toFixed(2) + 'x';
     this.qualityName = st.quality;
+  }
+
+  // rebuild everything that belongs to a level, keeping the renderer, the
+  // camera and the audio graph alive
+  loadLevel(id, opts = {}) {
+    this.levelId = id;
+    this.level = levelById(id);
+    for (let i = this.scene.children.length - 1; i >= 0; i--) {
+      const o = this.scene.children[i];
+      if (o === this.camera) continue;      // the camera and its torch stay
+      this.scene.remove(o);
+      disposeTree(o);
+    }
+    this.addBaseLights();
+    this.buildLevelWorld();
+    this.state.mode = opts.mode || 'playing';
+    this.state.objective = 'start';
+    this.state.powerOn = false;
+    this.state.taken = [];
+    this.state.flags = {};
+    this.state.time = opts.time || 0;
+    this.ui.setObjective(this.level.objectives.start);
+    this.ui.hideScreens();
+    this.ui.showHud(true);
+    this.ui.fadeTo(0, 600);
+    if (!this.touch || !this.touch.active) this.lockMouse();
+    this.save(false);
+  }
+
+  addBaseLights() {
+    this.scene.add(new THREE.AmbientLight(0x1b2436, 0.34));
+    const hemi = new THREE.HemisphereLight(0x243450, 0x0a0c10, 0.34);
+    this.scene.add(hemi);
+    // open-air levels need a sky term: point lights die off long before they
+    // reach the far side of a roof, so moonlight is a sky + one soft key
+    if (this.level && this.level.skyLight) {
+      this.scene.add(new THREE.HemisphereLight(0x54689a, 0x0e1218, this.level.skyLight));
+      const key = new THREE.DirectionalLight(0xa8bcdd, 0.62);
+      key.position.set(-28, 44, 18);
+      this.scene.add(key);
+      const fill = new THREE.DirectionalLight(0x6f86b8, 0.22);
+      fill.position.set(34, 20, -26);
+      this.scene.add(fill);
+    }
+  }
+
+  buildLevelWorld() {
+    this.world = buildWorld(this.level, this.q);
+    this.scene.add(this.world.root);
+    this.player.world = this.world;
+    this.player.reset(this.level.start);
+    this.enemy = new Stalker(this.scene, this.world, this.level, this.audio);
+    this.enemy.doorCb = (dr) => this.openDoor(dr, true, true);
+    this.enemy.onSpot = () => { this.ui.toast('It has seen you', 1600); };
+    this.events = new ScriptedEvents(this.scene, this.audio, this.level, this.world);
+    this.events.game = this;
+    this.buildWater();
+    this.makeDust();
+    // fog density is per level (the roof needs to read to its far parapet)
+    this.applySettings();
+  }
+
+  // standing water: one translucent plane per rect, level animating between
+  // "full" and "drained" once the pump is running
+  buildWater() {
+    this.water = null;
+    const rects = this.level.water;
+    if (!rects || !rects.length) return;
+    const group = new THREE.Group();
+    const parts = [];
+    for (const r of rects) {
+      const geo = new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0, 1, 1);
+      const m = new THREE.MeshStandardMaterial({
+        color: 0x0a2a30, roughness: 0.16, metalness: 0.35,
+        transparent: true, opacity: 0.86,
+      });
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set((r.x0 + r.x1) / 2, r.level, (r.z0 + r.z1) / 2);
+      mesh.renderOrder = 2;
+      mesh.raycast = () => {};   // water must not eat interaction rays
+      mesh.userData.noRay = true;
+      group.add(mesh);
+      parts.push({ r, mesh, y: r.level, target: r.level });
+    }
+    this.scene.add(group);
+    this.water = { group, parts, t: 0 };
+  }
+
+  setWaterDrained() {
+    if (!this.water) return;
+    for (const p of this.water.parts) p.target = p.r.drained;
+  }
+
+  // how deep the water is where the player is standing
+  waterDepth(x, z) {
+    if (!this.water) return 0;
+    let d = 0;
+    for (const p of this.water.parts) {
+      const r = p.r;
+      if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) d = Math.max(d, p.y);
+    }
+    return d;
+  }
+
+  updateWater(dt) {
+    if (!this.water) return;
+    const w = this.water;
+    w.t += dt;
+    for (const p of w.parts) {
+      if (Math.abs(p.y - p.target) > 0.001) {
+        p.y += (p.target - p.y) * Math.min(1, dt * 0.55);
+        p.mesh.position.y = p.y;
+      }
+      p.mesh.material.opacity = 0.78 + Math.sin(w.t * 0.9 + p.mesh.position.x) * 0.05;
+    }
+    const d = this.waterDepth(this.player.pos.x, this.player.pos.z);
+    this.player.speedScale = d > 1.1 ? 0.06 : (d > 0.15 ? 0.58 : 1);
+    this.player.inWater = d > 0.15;
+    if (d > 1.1) {
+      this.wadeBlock = (this.wadeBlock || 0) + dt;
+      if (this.wadeBlock > 1.2) { this.wadeBlock = 0; this.ui.hint('Too deep to wade. Find the pump.', 2600); }
+    }
+    if (d > 0.15) {
+      this.wadeNoise = (this.wadeNoise || 0) + dt;
+      const moving = Math.hypot(this.player.vel.x, this.player.vel.y) > 0.4;
+      if (moving && this.wadeNoise > 0.62) {
+        this.wadeNoise = 0;
+        if (this.enemy) this.enemy.hearNoise(this.player.pos.x, this.player.pos.z, 1.6);
+      }
+    }
   }
 
   build() {
@@ -117,14 +268,13 @@ class Game {
     this.enemy.onSpot = () => { this.ui.toast('It has seen you', 1600); };
 
     this.events = new ScriptedEvents(this.scene, this.audio, this.level, this.world);
+    this.events.game = this;
     this.makeDust();
     this.post = new PostFX(this.renderer, { bloom: this.q.bloom });
     this.applySettings();
 
     // a whisper of ambient light so surfaces read at all
-    this.scene.add(new THREE.AmbientLight(0x1b2436, 0.34));
-    const hemi = new THREE.HemisphereLight(0x243450, 0x0a0c10, 0.34);
-    this.scene.add(hemi);
+    this.addBaseLights();
 
     this.ui.setLoad(1, 'ready');
     this.ui.bindSettings((st) => this.applySettings(st));
@@ -360,6 +510,7 @@ class Game {
 
   save(quit) {
     const ok = saveGame({
+      level: this.levelId,
       objective: this.state.objective,
       inventory: this.state.inventory,
       powerOn: this.state.powerOn,
@@ -414,6 +565,18 @@ class Game {
 
   win() {
     if (this.state.mode !== 'playing') return;
+    const next = nextLevelId(this.levelId);
+    if (next) {
+      this.state.mode = 'won';
+      this.audio.door({ x: this.level.exit.x, y: 1.2, z: this.level.exit.z }, true);
+      this.ui.fadeTo(1, 1200);
+      this.ui.showHud(false);
+      setTimeout(() => {
+        this.loadLevel(next, { time: this.state.time });
+        this.ui.toast(this.level.title || '', 3000);
+      }, 1400);
+      return;
+    }
     this.state.mode = 'won';
     this.audio.door({ x: this.level.exit.x, y: 1.2, z: this.level.exit.z }, true);
     this.ui.fadeTo(1, 1400);
@@ -479,6 +642,7 @@ class Game {
       }
       if (it.data.key === 'key404') this.ui.hint('Room 404 is on this floor, at the end of the corridor.', 5000);
       if (it.data.key === 'elevCard') this.setObjective('elev');
+      if (it.data.sets) this.setObjective(it.data.sets);
       this.save(false);
       return;
     }
@@ -488,6 +652,23 @@ class Game {
       return;
     }
     if (t.kind === 'panel') {
+      const d = (t.ref && (t.ref.data || t.ref)) || {};
+      if (d.needs && !this.state.inventory.includes(d.needs)) {
+        this.audio.deny();
+        this.ui.toast(d.needText || 'It is locked. Something is needed to open it.');
+        return;
+      }
+      if (d.done) { this.ui.toast(d.doneText || 'Nothing more here.'); this.audio.deny(); return; }
+      if (d.consume && d.needs) { this.state.inventory = this.state.inventory.filter((k) => k !== d.needs); this.refreshInventory(); }
+      if (d.event || d.sets || d.toast) {
+        if (d.event && this.events) this.events.fire(d.event, { point: { x: t.ref.x, z: t.ref.z }, player: this.player, ui: this.ui });
+        for (const l of this.world.lights) if (l.data.power) l.on = true;
+        if (d.toast) this.ui.toast(d.toast);
+        if (d.sets) this.setObjective(d.sets);
+        if (d.once) { if (t.ref.data) t.ref.data.done = true; else t.ref.done = true; }
+        this.save(false);
+        return;
+      }
       if (this.state.powerOn) { this.ui.toast('The breaker is already up.'); this.audio.deny(); return; }
       this.state.powerOn = true;
       this.audio.setPower(true);
@@ -499,13 +680,34 @@ class Game {
       return;
     }
     if (t.kind === 'elevator') {
-      if (this.state.inventory.includes('elevCard')) {
-        this.ui.toast('The elevator opens');
+      const de = (t.ref && (t.ref.data || t.ref)) || {};
+      const need = de.needs || 'elevCard';
+      if (this.state.inventory.includes(need)) {
+        this.ui.toast(de.toast || 'The elevator opens');
         this.win();
       } else {
         this.audio.deny();
-        this.ui.toast('Card reader. A service card is required.');
+        this.ui.toast(de.needText || 'Card reader. A service card is required.');
       }
+      return;
+    }
+    if (t.kind === 'device') {
+      const d = t.ref.data || t.ref;
+      if (d.needs && !this.state.inventory.includes(d.needs)) {
+        this.audio.deny();
+        this.ui.toast(d.needText || 'It will not move.');
+        return;
+      }
+      if (d.consume && d.needs) {
+        this.state.inventory = this.state.inventory.filter((k) => k !== d.needs);
+        this.refreshInventory();
+      }
+      if (d.event && this.events) this.events.fire(d.event, { point: { x: t.ref.x, z: t.ref.z }, player: this.player, ui: this.ui });
+      if (d.toast) this.ui.toast(d.toast);
+      if (d.sets) this.setObjective(d.sets);
+      if (d.once) { if (t.ref.data) t.ref.data.done = true; else t.ref.done = true; }
+      if (d.win) { this.win(); return; }
+      this.save(false);
       return;
     }
     if (t.kind === 'stairdoor') {
@@ -544,7 +746,7 @@ class Game {
       else if (id === 'key404') labels.push('Key 404');
       else if (id === 'elevCard') labels.push('Service card');
     }
-    this.ui.setKeys(labels.length ? labels : ['No keys yet']);
+    this.ui.setKeys(labels);
   }
 
   setObjective(key) {
@@ -600,6 +802,7 @@ class Game {
     if (this.touch) this.touch.sync(this.state.mode);
     this.trackPerf(dt);
     this.updateDust(dt, time);
+    this.updateWater(dt);
     this.events.update(dt, this.player, this.camera);
     this.audio.update(dt, this.player);
     if (Number.isFinite(this.camera.position.x) && Number.isFinite(this.camera.position.z)) this.audio.updateListener(this.camera);
@@ -662,7 +865,7 @@ class Game {
   updateLights(dt) {
     for (const l of this.world.lights) {
       const L = l.data;
-      if (L.type === 'moon') { if (l.light) l.light.intensity = 0.5 + Math.sin(performance.now() * 0.0004) * 0.05; continue; }
+      if (L.type === 'moon') { if (l.light) l.light.intensity = l.baseIntensity * (0.92 + Math.sin(performance.now() * 0.0004) * 0.08); continue; }
       if (!l.on) { if (l.light) l.light.intensity = 0; if (l.tube) l.tube.material.emissiveIntensity = 0.02; continue; }
       l.flick += dt * (2 + (L.flicker || 0) * 8);
       const f = L.flicker
@@ -709,6 +912,9 @@ class Game {
             this.audio.knock({ x: 20.3, y: 1.4, z: -1.9 });
             this.ui.toast('The room is not how you left it', 2600);
           }
+        } else if (t.event && this.events && this.events.fire) {
+          this.state.flags[t.id] = true;
+          this.events.fire(t.event, { player: this.player, camera: this.camera, enemy: this.enemy, ui: this.ui });
         } else if (t.event === 'firstWhisper') {
           this.state.flags[t.id] = true;
           this.audio.whisper({ x: p.x + 2.5, y: 1.7, z: p.z - 1.2 });
@@ -728,6 +934,11 @@ class Game {
       const label = t.getLabel ? t.getLabel() : t.label;
       this.ui.setPrompt(this.promptKey() + ' ' + label);
     } else this.ui.setPrompt('');
+    // the key list only shows up while you are looking at something that
+    // actually wants a key you do not have yet
+    const ref = t && t.ref;
+    const needs = ref && (ref.needs || (ref.data && ref.data.needs));
+    this.ui.setKeysVisible(!!needs && !this.state.inventory.includes(needs));
   }
 
   updateTension(dt) {
