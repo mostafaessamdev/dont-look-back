@@ -160,19 +160,25 @@ const DRAW = {
   },
   tile(c, ctx, rand) {
     ctx.fillStyle = '#8f918c'; ctx.fillRect(0, 0, SIZE, SIZE);
-    const t = 85;
+    const t = 128;
     for (let y = 0; y < SIZE; y += t) for (let x = 0; x < SIZE; x += t) {
-      const g = 150 + rand() * 40;
-      ctx.fillStyle = `rgb(${g},${g + 2},${g - 4})`;
+      const g = 150 + rand() * 34;
+      // soft shading inside each tile instead of a hard filled rectangle
+      const grd = ctx.createRadialGradient(x + t * 0.5, y + t * 0.42, t * 0.1, x + t * 0.5, y + t * 0.5, t * 0.85);
+      grd.addColorStop(0, `rgb(${g + 6},${g + 8},${g + 2})`);
+      grd.addColorStop(1, `rgb(${g - 14},${g - 11},${g - 16})`);
+      ctx.fillStyle = grd;
       ctx.fillRect(x + 3, y + 3, t - 6, t - 6);
-      ctx.fillStyle = `rgba(70,74,70,${0.05 + rand() * 0.1})`;
-      ctx.fillRect(x + 3, y + 3, t - 6, (t - 6) * rand());
     }
-    for (let i = 0; i < 400; i++) {
-      ctx.fillStyle = `rgba(60,58,50,${rand() * 0.12})`;
-      ctx.beginPath(); ctx.arc(rand() * SIZE, rand() * SIZE, 1 + rand() * 6, 0, 6.2832); ctx.fill();
-    }
-    grain(ctx, SIZE, 16, rand);
+    // grout lines
+    ctx.strokeStyle = 'rgba(96,98,94,0.30)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y <= SIZE; y += t) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SIZE, y); ctx.stroke(); }
+    for (let x = 0; x <= SIZE; x += t) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, SIZE); ctx.stroke(); }
+    // soft stains, no hard edges
+    blobs(ctx, SIZE, rand, 26, '62,60,52', 14, 70, 0.10);
+    blobs(ctx, SIZE, rand, 10, '34,32,28', 20, 90, 0.07);
+    grain(ctx, SIZE, 6, rand);
   },
   ceiling(c, ctx, rand) {
     ctx.fillStyle = '#9a968c'; ctx.fillRect(0, 0, SIZE, SIZE);
@@ -305,14 +311,23 @@ function wear(ctx, size, rand, kind) {
   ctx.fillRect(0, size * 0.55, size, size * 0.45);
 }
 
-export function getTexture(name, rep = [1, 1]) {
-  const key = name + '|' + rep.join(',');
+export function getTexture(name, rep = [1, 1], variant = 0) {
+  const key = name + '|' + rep.join(',') + '|v' + variant;
   if (cache.has(key)) return cache.get(key);
   const c = cv();
   const ctx = c.getContext('2d');
-  const rand = mulberry32(name.length * 7919 + name.charCodeAt(0) * 131);
+  const rand = mulberry32(name.length * 7919 + name.charCodeAt(0) * 131 + variant * 104729);
   (DRAW[name] || DRAW.concrete)(c, ctx, rand);
   if (['wallpaper', 'plaster', 'concrete', 'ceiling', 'tile', 'woodFloor'].includes(name)) wear(ctx, SIZE, rand, name);
+  // soften single-pixel grime lines so they do not alias into stripes at distance
+  const soft = document.createElement('canvas');
+  soft.width = soft.height = SIZE;
+  const sctx = soft.getContext('2d');
+  sctx.drawImage(c, 0, 0);
+  ctx.save();
+  ctx.filter = 'blur(0.8px)';
+  ctx.drawImage(soft, 0, 0);
+  ctx.restore();
   const color = tex(c, rep);
   const bump = tex(bumpFrom(c, 0.55), rep, false);
   const out = { color, bump };
