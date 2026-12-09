@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getTexture } from './textures.js';
 
 const cache = new Map();
+let maxAniso = 4;
 
 const SPEC = {
   concrete:  { tex: 'concrete',  rough: 0.94, metal: 0.0, rep: [2, 1.4], bump: 0.5 },
@@ -17,17 +18,22 @@ const SPEC = {
   wood:      { tex: 'wood',      rough: 0.78, metal: 0.0, rep: [1, 1], bump: 0.3 },
   paper:     { tex: 'paper',     rough: 1.0,  metal: 0.0, rep: [1, 1], bump: 0.1 },
   fabric:    { tex: 'fabric',    rough: 1.0,  metal: 0.0, rep: [1, 1], bump: 0.4 },
+  hospitalwall: { tex: 'tile', rough: 0.58, metal: 0.0, rep: [2.2, 1.5], bump: 0.10, tint: 0xd2e2d6 },
+  hospitalfloor:{ tex: 'tile', rough: 0.42, metal: 0.0, rep: [3.2, 3.2], bump: 0.25, tint: 0xd8e2dc },
+  night:     { tex: 'concrete', rough: 1.0, metal: 0.0, rep: [6, 6], bump: 0.0, tint: 0x161d2b },
 };
 
-export function getMaterial(name, tint) {
-  const key = name + (tint || '');
+export function getMaterial(name, tint, variant = 0) {
+  const key = name + (tint || '') + '|v' + variant;
   if (cache.has(key)) return cache.get(key);
   const s = SPEC[name] || SPEC.concrete;
-  const { color, bump } = getTexture(s.tex, s.rep);
+  const { color, bump } = getTexture(s.tex, s.rep, variant);
+  if (color) color.anisotropy = maxAniso;
+  if (bump) bump.anisotropy = maxAniso;
   const m = new THREE.MeshStandardMaterial({
     map: color, bumpMap: bump, bumpScale: s.bump,
     roughness: s.rough, metalness: s.metal,
-    color: tint || 0xffffff,
+    color: tint || s.tint || 0xffffff,
   });
   cache.set(key, m);
   return m;
@@ -40,6 +46,7 @@ export function emissiveMaterial(hex, intensity = 1.2) {
 }
 
 export function setAnisotropy(v) {
+  maxAniso = v;
   for (const m of cache.values()) {
     if (m.map) m.map.anisotropy = v;
     if (m.bumpMap) m.bumpMap.anisotropy = v;
