@@ -71,6 +71,11 @@ export class TouchInput {
         font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; }
       #touchBtns .tbtn.wide { width: 176px; }
       #touchBtns .tbtn.on { background: rgba(120,40,30,0.65); border-color: rgba(255,160,140,0.6); }
+      body.touch-mode .screen { background: radial-gradient(circle at 50% 38%, #100d13 0%, #060508 68%, #030304 100%); }
+      body.touch-mode .screen .blurb { max-width: 88vw; font-size: 13px; }
+      body.touch-mode .screen { padding: 0 20px; box-sizing: border-box; }
+      body.touch-mode #menu h1 { font-size: 7vw; letter-spacing: .10em; text-align: center; line-height: 1.35; }
+      body.touch-mode .menu-list { min-width: 72vw; }
       body.touch-mode #hud { font-size: 13px; }
       body.touch-mode #crosshair, body.touch-mode #keys, body.touch-mode #hint { display: none !important; }
       body.touch-mode .screen .panel, body.touch-mode .screen .box { max-height: 86vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
