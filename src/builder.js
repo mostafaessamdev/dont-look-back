@@ -8,13 +8,44 @@ const WALL_T = 0.17;
 const DOOR_H = 2.06;
 
 const matCache = new Map();
-function mat(name, rx, ry, tint) {
-  const key = name + '|' + rx.toFixed(1) + '|' + ry.toFixed(1) + '|' + (tint || '');
+
+// small deterministic hash so every surface gets its own UV offset, rotation
+// and texture variant instead of the same patch repeating down the wall
+function hseed(...v) {
+  let h = 2166136261;
+  for (const n of v) { h ^= Math.round(n * 97); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function lcg(seed) { let s = seed || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+
+function mat(name, rx, ry, tint, seed) {
+  const sd = seed === undefined ? 0 : seed;
+  const key = name + '|' + rx.toFixed(1) + '|' + ry.toFixed(1) + '|' + (tint || '') + '|' + sd;
   if (matCache.has(key)) return matCache.get(key);
-  const base = getMaterial(name, tint);
+  const variant = sd ? sd % 3 : 0;
+  const base = getMaterial(name, tint, variant);
   const m = base.clone();
-  if (m.map) { m.map = m.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(rx, ry); }
-  if (m.bumpMap) { m.bumpMap = m.bumpMap.clone(); m.bumpMap.needsUpdate = true; m.bumpMap.repeat.set(rx, ry); }
+  const rnd = lcg(sd || 1);
+  // only isotropic textures may be turned: grout lines and drips are
+  // directional, and rotating them reads as a rendering artifact
+  const iso = name === 'concrete' || name === 'ceiling';
+  const rot = (sd && iso) ? (Math.floor(rnd() * 4) * Math.PI) / 2 : 0;
+  const ox = sd ? rnd() : 0, oy = sd ? rnd() : 0;
+  const sc = sd ? 0.92 + rnd() * 0.16 : 1;
+  const quarter = rot === Math.PI / 2 || rot === (3 * Math.PI) / 2;
+  const setup = (t) => {
+    t = t.clone();
+    t.needsUpdate = true;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    // a quarter turn swaps the tiling axes, so swap the repeat to match
+    if (quarter) t.repeat.set(ry * sc, rx * sc); else t.repeat.set(rx * sc, ry * sc);
+    t.center.set(0.5, 0.5);
+    t.rotation = rot;
+    t.offset.set(ox, oy);
+    return t;
+  };
+  if (m.map) m.map = setup(m.map);
+  if (m.bumpMap) m.bumpMap = setup(m.bumpMap);
   matCache.set(key, m);
   return m;
 }
@@ -201,8 +232,10 @@ function propMesh(type, p, level) {
     }
     case 'mirror': {
       mount = 1.6;
+      // a near-mirror metal with no environment map turns the torch into a
+      // hard white band with specular stripes; a dull dirty glass reads better
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.1),
-        new THREE.MeshStandardMaterial({ color: 0x8f9498, roughness: 0.08, metalness: 0.95 }));
+        new THREE.MeshStandardMaterial({ color: 0x3d4448, roughness: 0.52, metalness: 0.22 }));
       g.add(m);
       g.add(box(0.78, 1.18, 0.05, mat('wood', 1, 1, 0x2e2820), 0, 0, -0.03, false));
       break;
@@ -238,6 +271,18 @@ function propMesh(type, p, level) {
       const glow = box(0.1, 0.03, 0.02, emissiveMaterial(0xff3322, 0.4), -0.22, 0.3, 0.1, false);
       g.add(glow);
       for (let i = 0; i < 6; i++) g.add(box(0.08, 0.14, 0.05, mat('metal', 1, 1, 0x2a2a2a), -0.22 + (i % 3) * 0.2, 0.1 - Math.floor(i / 3) * 0.2, 0.09, false));
+      if (p && p.valve) {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 6, 18), mat('rust', 1, 1));
+        wheel.position.set(0.02, -0.06, 0.12);
+        g.add(wheel);
+        for (let i = 0; i < 4; i++) {
+          const spoke = box(0.36, 0.022, 0.022, mat('rust', 1, 1), 0.02, -0.06, 0.12, false);
+          spoke.rotation.z = i * Math.PI / 4;
+          g.add(spoke);
+        }
+        g.add(box(0.05, 0.05, 0.14, mat('metal', 1, 1), 0.02, -0.06, 0.06, false));
+        g.add(box(0.26, 0.12, 0.02, emissiveMaterial(0x66ff88, 0.3), 0.02, 0.26, 0.1, false));
+      }
       break;
     }
     case 'elevator': {
@@ -275,6 +320,131 @@ function propMesh(type, p, level) {
       const pp = plane(0.21, 0.29, paper());
       pp.rotation.x = -Math.PI / 2; pp.rotation.z = (Math.random() - 0.5) * 0.5;
       g.add(pp);
+      break;
+    }
+    case 'ivstand': {
+      g.add(box(0.03, 1.55, 0.03, metal(), 0, 0.78, 0));
+      for (let i = 0; i < 4; i++) {
+        const leg = box(0.02, 0.02, 0.34, metal(), 0, 0.05, 0);
+        leg.rotation.y = i * Math.PI / 2;
+        leg.position.set(Math.sin(i * Math.PI / 2) * 0.17, 0.05, Math.cos(i * Math.PI / 2) * 0.17);
+        g.add(leg);
+      }
+      // dull, grubby fluid pouch instead of a bright white block
+      g.add(box(0.15, 0.24, 0.09, mat('fabric', 1, 1, 0x7e8f86), 0, 1.50, 0));
+      g.add(box(0.16, 0.03, 0.10, mat('metal', 1, 1, 0x3a3f42), 0, 1.63, 0));
+      g.add(box(0.16, 0.03, 0.10, mat('metal', 1, 1, 0x3a3f42), 0, 1.37, 0));
+      g.add(box(0.02, 0.10, 0.02, mat('metal', 1, 1), 0, 1.68, 0));
+      add(-0.2, -0.2, 0.2, 0.2);
+      break;
+    }
+    case 'curtain': {
+      const cw = (p && p.w) || 1.6;
+      const cl = new THREE.Mesh(new THREE.PlaneGeometry(cw, 2.1, 12, 1), mat('fabric', 1.4, 1.2, 0x6f7a84));
+      cl.position.set(0, 1.32, 0);
+      cl.material.side = THREE.DoubleSide;
+      const pos = cl.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 5.5) * 0.05);
+      cl.geometry.computeVertexNormals();
+      g.add(cl);
+      g.add(box(cw + 0.1, 0.04, 0.04, metal(), 0, 2.42, 0));
+      break;
+    }
+    case 'bin': {
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.17, 0.52, 12, 1, true), mat('metal', 1, 1)));
+      g.children[0].position.y = 0.26;
+      g.children[0].castShadow = true;
+      add(-0.2, -0.2, 0.2, 0.2);
+      break;
+    }
+    case 'wheelchair': {
+      const ch = mat('metal', 1, 1);
+      g.add(box(0.46, 0.05, 0.44, ch, 0, 0.46, 0));
+      g.add(box(0.46, 0.48, 0.05, ch, 0, 0.72, -0.22));
+      for (const sx of [-1, 1]) {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.022, 6, 16), ch);
+        wheel.position.set(sx * 0.25, 0.28, -0.04);
+        g.add(wheel);
+        g.add(box(0.05, 0.42, 0.05, ch, sx * 0.2, 0.24, 0.16));
+      }
+      add(-0.26, -0.26, 0.26, 0.26);
+      break;
+    }
+    case 'gurney': {
+      const fr = mat('metal', 1, 1);
+      g.add(box(0.72, 0.08, 1.95, fr, 0, 0.62, 0));
+      g.add(box(0.68, 0.10, 1.88, mat('fabric', 1, 1, 0xa8b0b8), 0, 0.70, 0));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1])
+        g.add(box(0.05, 0.58, 0.05, fr, sx * 0.3, 0.3, sz * 0.86));
+      for (const sx of [-1, 1]) {
+        const rail = box(0.03, 0.03, 1.6, fr, sx * 0.35, 0.95, 0);
+        g.add(rail);
+        g.add(box(0.03, 0.3, 0.03, fr, sx * 0.35, 0.82, -0.7));
+      }
+      add(-0.36, -1.0, 0.36, 1.0);
+      break;
+    }
+    case 'receptiondesk': {
+      const w = 2.6, d = 0.8, h = 1.08;
+      g.add(box(w, h, d, mat('wood', 1.6, 1, 0x5a4430), 0, h / 2, 0));
+      g.add(box(w + 0.1, 0.06, d + 0.1, mat('tile', 1, 1, 0x2e2a26), 0, h + 0.02, 0));
+      g.add(box(w - 0.3, 0.5, 0.04, mat('tile', 1, 1, 0x6c7a86), 0, h - 0.55, -d / 2 - 0.01));
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'filingcabinet': {
+      const w = 0.5, d = 0.62, h = 1.35;
+      g.add(box(w, h, d, mat('metal', 1, 1), 0, h / 2, 0));
+      for (let i = 0; i < 4; i++) {
+        g.add(box(w - 0.08, 0.28, 0.02, mat('metal', 1, 1), 0, 0.18 + i * 0.31, d / 2 + 0.01));
+        g.add(box(0.12, 0.03, 0.03, mat('metal', 1, 1), 0, 0.18 + i * 0.31, d / 2 + 0.04));
+      }
+      add(-w / 2, -d / 2, w / 2, d / 2);
+      break;
+    }
+    case 'boiler': {
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.6, 14, 1), mat('rust', 2, 1.4));
+      shell.position.y = 1.3; shell.castShadow = true; g.add(shell);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.18, 14, 1), mat('metal', 1, 1, 0x3a3a36));
+      cap.position.y = 2.62; g.add(cap);
+      for (let i = 0; i < 3; i++) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.03, 5, 16), mat('metal', 1, 1, 0x2e2e2a));
+        band.rotation.x = Math.PI / 2; band.position.y = 0.5 + i * 0.8; g.add(band);
+      }
+      // furnace door with a dull ember behind it
+      g.add(box(0.62, 0.5, 0.1, mat('metal', 1, 1, 0x332f2a), 0, 0.72, 1.03, false));
+      g.add(box(0.5, 0.34, 0.04, emissiveMaterial(0x8a2a08, 0.35), 0, 0.72, 1.09, false));
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 8), mat('metal', 1, 1, 0x33342e));
+      pipe.position.set(0, 2.4, -0.9); pipe.rotation.x = Math.PI / 2.6; g.add(pipe);
+      add(-1.1, -1.1, 1.1, 1.1);
+      break;
+    }
+    case 'coalpile': {
+      const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 1), mat('concrete', 1.4, 1.4, 0x2a2b2c));
+      rock.scale.set(1.25, 0.42, 1.15);
+      rock.position.y = 0.16;
+      const pos = rock.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const j = 0.82 + ((i * 37) % 11) / 34;
+        pos.setX(i, pos.getX(i) * j); pos.setZ(i, pos.getZ(i) * j);
+      }
+      rock.geometry.computeVertexNormals();
+      g.add(rock);
+      for (let i = 0; i < 7; i++) {
+        const chunk = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1 + (i % 3) * 0.04, 0), mat('concrete', 1, 1, 0x1e2021));
+        chunk.position.set(Math.sin(i * 2.1) * 0.85, 0.07, Math.cos(i * 1.7) * 0.8);
+        chunk.rotation.set(i, i * 2, i * 3);
+        g.add(chunk);
+      }
+      add(-0.85, -0.7, 0.85, 0.7);
+      break;
+    }
+    case 'morguedrawer': {
+      const w = 0.78, h = 0.62, d = 0.10;
+      g.add(box(w, h, d, mat('metal', 1, 1, 0x8f98a0), 0, 0.95, 0));
+      g.add(box(w - 0.1, 0.05, 0.05, mat('metal', 1, 1), 0, 0.95, 0.07));
+      g.add(box(0.16, 0.10, 0.02, mat('paper', 1, 1), w * 0.28, 0.95, 0.06));
+      add(-w / 2, -0.05, w / 2, 0.05);
       break;
     }
     default: break;
@@ -336,14 +506,20 @@ export function buildWorld(level, quality) {
   const seen = new Set();
   const wallMatCache = new Map();
   const addWall = (x1, z1, x2, z2, h, name) => {
-    const key = [x1, z1, x2, z2, h].map((v) => v.toFixed(2)).join(',');
+    // normalise the segment so the same wall shared by two rooms is only built
+    // once: duplicate coplanar walls z-fight into striped bands on screen
+    const a = [Math.round(x1 * 100) / 100, Math.round(z1 * 100) / 100];
+    const b = [Math.round(x2 * 100) / 100, Math.round(z2 * 100) / 100];
+    const first = (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1])) ? a : b;
+    const second = first === a ? b : a;
+    const key = first.concat(second).join(',');
     if (seen.has(key)) return;
     seen.add(key);
     const len = Math.hypot(x2 - x1, z2 - z1);
     if (len < 0.02) return;
     const horizontal = Math.abs(z2 - z1) < 0.001;
     const matName = name || 'plaster';
-    const material = mat(matName, Math.max(1, len / 2.2), Math.max(1, h / 2.2));
+    const material = mat(matName, Math.max(1, len / 3.4), Math.max(1, h / 3.4), undefined, hseed(x1, z1, x2, z2, h) % 991);
     const mesh = box(horizontal ? len : WALL_T, h, horizontal ? WALL_T : len, material,
       (x1 + x2) / 2, h / 2, (z1 + z2) / 2);
     root.add(mesh);
@@ -357,7 +533,7 @@ export function buildWorld(level, quality) {
     const len = Math.hypot(x2 - x1, z2 - z1);
     const lh = h - DOOR_H;
     if (lh <= 0.02) return;
-    const material = mat(name || 'plaster', Math.max(1, len / 2.2), Math.max(1, lh / 2.2));
+    const material = mat(name || 'plaster', Math.max(1, len / 2.2), Math.max(1, lh / 2.2), undefined, hseed(x1, z1, x2, z2, lh) % 991);
     const mesh = box(horizontal ? len : WALL_T, lh, horizontal ? WALL_T : len, material,
       (x1 + x2) / 2, DOOR_H + lh / 2, (z1 + z2) / 2);
     root.add(mesh);
@@ -394,13 +570,14 @@ export function buildWorld(level, quality) {
 
     // floor
     const w = r.x1 - r.x0, d = r.z1 - r.z0;
-    const fm = mat(r.floor || 'floor', Math.max(1, w / 2.4), Math.max(1, d / 2.4));
+    const fr = r.floorRep || [Math.max(1, w / 2.4), Math.max(1, d / 2.4)];
+    const fm = mat(r.floor || 'floor', fr[0], fr[1], r.floorTint, hseed(r.x0, r.z0, r.x1, r.z1, 3) % 991);
     const floor = plane(w, d, fm);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
     root.add(floor);
     // ceiling
-    const cm = mat('ceiling', Math.max(1, w / 2.4), Math.max(1, d / 2.4));
+    const cm = mat(r.ceil || 'ceiling', Math.max(1, w / 2.4), Math.max(1, d / 2.4), undefined, hseed(r.x0, r.z0, r.x1, r.z1, 7) % 991);
     const ceil = plane(w, d, cm);
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set((r.x0 + r.x1) / 2, r.ceilH || r.h, (r.z0 + r.z1) / 2);
@@ -437,9 +614,10 @@ export function buildWorld(level, quality) {
     if (p.hide) {
       interactables.push({ object: built.group, kind: 'hide', ref: p, label: 'Hide inside' });
     }
-    if (p.type === 'panel') interactables.push({ object: built.group, kind: 'panel', ref: p, label: 'Breaker panel' });
+    if (p.type === 'panel') interactables.push({ object: built.group, kind: 'panel', ref: p, label: p.label || 'Breaker panel' });
     if (p.type === 'elevator') interactables.push({ object: built.group, kind: 'elevator', ref: p, label: 'Elevator' });
     if (p.type === 'stairdoor') interactables.push({ object: built.group, kind: 'stairdoor', ref: p, label: 'Stairwell door' });
+    if (p.type === 'device') interactables.push({ object: built.group, kind: 'device', ref: p, label: p.label || 'Use' });
     if (p.type === 'document' && p.item) {
       const pick = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), new THREE.MeshBasicMaterial({ visible: false }));
       pick.position.set(p.x, (p.y !== undefined ? p.y : 0.9) + 0.02, p.z);
@@ -511,7 +689,7 @@ export function buildWorld(level, quality) {
       light = new THREE.PointLight(L.color === 0x66ff88 ? 0x55ff88 : 0xff2a1a, 0.55, 3.6, 2);
       g.add(light);
     } else if (L.type === 'moon') {
-      light = new THREE.PointLight(0x6b86b8, 2.6, 9, 1.6);
+      light = new THREE.PointLight(L.color || 0x6b86b8, L.intensity || 2.6, L.dist || 9, 1.5);
       light.position.y = 0.4;
       g.add(light);
     }
