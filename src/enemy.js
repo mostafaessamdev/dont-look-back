@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, dist, segBox, angleLerp, rnd } from './util.js';
+import { buildCreature } from './creature.js';
 
 const SIGHT = 15.5;
 const FOV = Math.PI * 0.62;
@@ -35,59 +36,10 @@ export class Stalker {
   }
 
   build() {
-    const dark = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.96, metalness: 0.0 });
-    const dark2 = new THREE.MeshStandardMaterial({ color: 0x060708, roughness: 1.0, metalness: 0.0 });
-    const mk = (w, h, d, m, x, y, z) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      b.position.set(x, y, z); b.castShadow = true; b.receiveShadow = true;
-      return b;
-    };
-    const body = new THREE.Group();
-    // torso, slightly hunched
-    const torso = mk(0.44, 0.86, 0.26, dark, 0, 1.32, 0);
-    torso.rotation.x = 0.12;
-    body.add(torso);
-    const hips = mk(0.36, 0.22, 0.24, dark, 0, 0.86, 0);
-    body.add(hips);
-    // long neck + head
-    const neck = mk(0.11, 0.18, 0.11, dark2, 0, 1.82, 0.02);
-    body.add(neck);
-    const head = mk(0.2, 0.28, 0.23, dark2, 0, 2.0, 0.02);
-    head.rotation.x = 0.18;
-    body.add(head);
-    // arms (upper + lower), hanging too long
-    const arm = (side) => {
-      const g = new THREE.Group();
-      const up = mk(0.09, 0.52, 0.09, dark, 0, -0.26, 0);
-      const lo = mk(0.08, 0.56, 0.08, dark, 0, -0.78, 0);
-      const hand = mk(0.1, 0.16, 0.07, dark2, 0, -1.08, 0);
-      g.add(up); g.add(lo); g.add(hand);
-      g.position.set(side * 0.27, 1.66, 0);
-      return g;
-    };
-    this.armL = arm(-1); this.armR = arm(1);
-    body.add(this.armL); body.add(this.armR);
-    const leg = (side) => {
-      const g = new THREE.Group();
-      const up = mk(0.13, 0.5, 0.13, dark, 0, -0.25, 0);
-      const lo = mk(0.11, 0.46, 0.11, dark, 0, -0.72, 0);
-      const foot = mk(0.12, 0.08, 0.26, dark2, 0, -0.96, 0.06);
-      g.add(up); g.add(lo); g.add(foot);
-      g.position.set(side * 0.12, 0.82, 0);
-      return g;
-    };
-    this.legL = leg(-1); this.legR = leg(1);
-    body.add(this.legL); body.add(this.legR);
-    // faint eyes so it reads as a face when the torch hits it
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x2a0d08 });
-    for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeMat);
-      e.position.set(s * 0.055, 2.01, 0.13);
-      body.add(e);
-    }
-    this.body = body;
-    this.group.add(body);
-    this.group.scale.set(1, 1.04, 1);
+    this.rig = buildCreature();
+    this.body = this.rig.body;
+    this.group.add(this.rig.root);
+    this.group.scale.set(1, 1.02, 1);
   }
 
   // ------------------------------------------------------------------ nav
@@ -197,9 +149,29 @@ export class Stalker {
     return { x: n.x, z: n.z };
   }
 
+
+  lookLocalTo(target) {
+    this.group.position.set(this.pos.x, 0, this.pos.z);
+    this.group.rotation.y = this.facing;
+    this.group.updateMatrixWorld();
+    if (!target) return null;
+    this._tmpV = this._tmpV || new THREE.Vector3();
+    this._tmpV.set(target.x, target.y, target.z);
+    this.group.worldToLocal(this._tmpV);
+    // the rig root is turned 180 degrees inside the group, so flip x/z back
+    return { x: -this._tmpV.x, y: this._tmpV.y - 1.68, z: -this._tmpV.z };
+  }
+
+  // debug/capture only: hold the pose and stop the AI (no movement, no catch)
+  freeze(dt, player) {
+    const t = { x: player.pos.x, y: 1.5, z: player.pos.z };
+    this.rig.update(dt, { speed: 0, moving: false, chase: this.state === 'chase', lookLocal: this.lookLocalTo(t) });
+  }
+
   // ------------------------------------------------------------------ update
   update(dt, player, callbacks) {
     if (this.state === 'dormant') return;
+    if (this.debugFreeze) { this.freeze(dt, player); return; }
     this.stateT += dt;
     const d = dist(this.pos.x, this.pos.z, player.pos.x, player.pos.z);
     const sees = this.canSee(player);
@@ -284,14 +256,16 @@ export class Stalker {
     }
 
     // animate
-    const swing = Math.sin(this.walkPhase) * (moving ? (this.state === 'chase' ? 0.9 : 0.55) : 0.06);
-    this.legL.rotation.x = swing;
-    this.legR.rotation.x = -swing;
-    this.armL.rotation.x = -swing * 0.7;
-    this.armR.rotation.x = swing * 0.7;
-    this.body.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.03;
-    this.group.position.set(this.pos.x, 0, this.pos.z);
-    this.group.rotation.y = this.facing;
+    const lookTarget = sees && !player.dead
+      ? { x: player.pos.x, y: player.head ? player.head.y : 1.55, z: player.pos.z }
+      : (this.lastKnown ? { x: this.lastKnown.x, y: 1.2, z: this.lastKnown.z } : null);
+    const lookLocal = this.lookLocalTo(lookTarget);
+    this.rig.update(dt, {
+      speed,
+      moving,
+      chase: this.state === 'chase',
+      lookLocal,
+    });
 
     // catch
     if (d < CATCH && !player.dead && !player.hidden) {
