@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildLevel } from './leveldata.js';
+import { levelById, nextLevelId } from './levels/index.js';
 import { buildWorld } from './builder.js';
 import { Player } from './player.js';
 import { Stalker } from './enemy.js';
@@ -14,7 +14,8 @@ import { TouchInput } from './touch.js';
 class Game {
   constructor() {
     this.ui = new UI();
-    this.level = buildLevel();
+    this.levelId = 'level1';
+    this.level = levelById(this.levelId);
     this.state = {
       mode: 'menu',
       objective: 'start',
