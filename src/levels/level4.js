@@ -84,6 +84,8 @@ export function buildLevel4() {
 
   return {
     id: 'level4',
+    // permanent floor of light: the level never goes black, torch or not
+    ambient: { color: 0x7a5f40, intensity: 1.30, sky: 0x8f7048, ground: 0x1d160e, hemi: 1.10, strip: { color: 0xb9772f, intensity: 28, gap: 12 } },
     title: 'The Boiler House',
     name: 'The Boiler House',
     next: 'level5',
