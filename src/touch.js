@@ -1,4 +1,4 @@
-import { clamp } from './util.js?v=2026-12-10d';
+import { clamp } from './util.js?v=2026-12-10e';
 
 // Touch controls: a virtual stick bottom-left for movement, drag anywhere on
 // the right of the screen to look, and on-screen buttons for the actions that
