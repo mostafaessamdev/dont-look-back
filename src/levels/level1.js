@@ -35,7 +35,7 @@ export function buildLevel1() {
       floor: 'tile', ceil: 'ceiling',
       doors: [{ side: 'z1', at: bathGapX, w: 0.78 }],
     });
-    D({ id: id + '-door', x: doorX, z: COR.z0, axis: 'x', w: 1.02, type: 'wood', room: id + '-living', label: 'Apartment ' + id.slice(1) });
+    D({ id: id + '-door', x: doorX, z: COR.z0, axis: 'x', w: 1.02, type: 'wood', room: id + '-living', label: 'Apartment ' + id.slice(1), hint: id === 'a101' ? 'The maintenance key is on the nightstand in the back room.' : (id === 'a103' ? 'Key 404 is on the nightstand in the back room.' : undefined) });
     return { x0, x1, doorX, bedGapX, bathGapX };
   }
 
@@ -73,7 +73,7 @@ export function buildLevel1() {
       floor: 'tile', ceil: 'ceiling',
       doors: [{ side: 'z0', at: bathGapX, w: 0.78 }],
     });
-    D({ id: id + '-door', x: doorX, z: COR.z1, axis: 'x', w: 1.02, type: 'wood', room: id + '-living', label: 'Apartment ' + id.slice(1) });
+    D({ id: id + '-door', x: doorX, z: COR.z1, axis: 'x', w: 1.02, type: 'wood', room: id + '-living', label: 'Apartment ' + id.slice(1), hint: id === 'a101' ? 'The maintenance key is on the nightstand in the back room.' : (id === 'a103' ? 'Key 404 is on the nightstand in the back room.' : undefined) });
     return { x0, x1, doorX, bedGapX, bathGapX };
   }
 
@@ -257,7 +257,7 @@ export function buildLevel1() {
   L({ id: 'moon5', type: 'moon', x: 5.0, z: 8.6, y: 2.0 });
 
   // ================================================================ items
-  I({ id: 'maintKey', type: 'key', x: A101.x0 + 2.4, z: -8.75, y: 0.92, name: 'Maintenance Key', key: 'maintKey', desc: 'A brass key on a wire ring. The tag says MAINT.' });
+  I({ id: 'maintKey', type: 'key', x: A101.x0 + 2.6, z: -8.85, y: 0.64, name: 'Maintenance Key', key: 'maintKey', desc: 'A brass key on a wire ring. The tag says MAINT.' });
   I({ id: 'key404', type: 'key', x: A103.x0 + 2.9, z: -8.85, y: 0.62, name: 'Key 404', key: 'key404', desc: 'A black key with a paper tag: 404.' });
   I({ id: 'elevCard', type: 'card', x: R404X0 + 2.9, z: -8.95, y: 0.78, name: 'Service Card', key: 'elevCard', desc: 'A service card for the elevator. The photo has been scratched out.' });
 
