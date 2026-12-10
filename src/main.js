@@ -52,7 +52,7 @@ class Game {
     const canvas = document.createElement('canvas');
     document.getElementById('app').prepend(canvas);
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
@@ -91,7 +91,10 @@ class Game {
         t.shadow.mapSize.set(q.shadowSize, q.shadowSize);
         if (t.shadow.map) { t.shadow.map.dispose(); t.shadow.map = null; }
       }
-      t.shadow.bias = -0.0012;
+      t.shadow.bias = -0.0009;
+      // normalBias keeps the moving torch shadow from crawling over walls at
+      // grazing angles, which reads as the surface boiling while you walk
+      t.shadow.normalBias = 0.035;
       t.shadow.camera.near = 0.4;
       t.shadow.camera.far = 24;
       t.shadow.focus = 1;
@@ -772,11 +775,15 @@ class Game {
     }
     if (t.kind === 'elevator') {
       const de = (t.ref && (t.ref.data || t.ref)) || {};
+      const api = de._api;
       const need = de.needs || 'elevCard';
       if (this.state.inventory.includes(need)) {
-        this.ui.toast(de.toast || 'The elevator opens');
+        if (api && api.open) api.open();
+        this.ui.toast(de.toast || 'The doors open. The car is dark.');
         this.win();
       } else {
+        // say it with the hardware as well as the toast: red light and a buzz
+        if (api && api.refuse) api.refuse();
         this.audio.deny();
         this.ui.toast(de.needText || 'Card reader. A service card is required.');
       }
@@ -1035,7 +1042,12 @@ class Game {
     const t = p.target;
     if (p.hidden) this.ui.setPrompt(this.promptKey() + ' Come out');
     else if (t) {
-      const label = t.getLabel ? t.getLabel() : t.label;
+      let label = t.getLabel ? t.getLabel() : t.label;
+      // the exit says what it wants before the player tries it
+      if (t.kind === 'elevator') {
+        const need = (t.ref && t.ref.needs) || 'elevCard';
+        label = this.state.inventory.includes(need) ? 'Call the elevator' : 'Service card required';
+      }
       this.ui.setPrompt(this.promptKey() + ' ' + label);
     } else this.ui.setPrompt('');
     // the key list only shows up while you are looking at something that

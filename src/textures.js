@@ -70,7 +70,12 @@ function tex(canvas, rep = [1, 1], srgb = true) {
   const t = new THREE.CanvasTexture(canvas);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rep[0], rep[1]);
-  t.anisotropy = 4;
+  // mipmaps plus full anisotropy: without them the crack and grime detail
+  // breaks up into crawling noise as soon as the camera moves
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 16;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

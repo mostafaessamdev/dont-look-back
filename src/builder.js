@@ -286,14 +286,139 @@ function propMesh(type, p, level) {
       break;
     }
     case 'elevator': {
-      const frame = box(0.14, 2.3, 1.5, mat('metal', 1, 1, 0x3a3a3e), 0, 1.15, 0, false);
-      g.add(frame);
-      const left = box(0.06, 2.1, 0.68, mat('metal', 1, 1.3, 0x2a2a30), -0.02, 1.05, -0.35, false);
-      const right = box(0.06, 2.1, 0.68, mat('metal', 1, 1.3, 0x2a2a30), -0.02, 1.05, 0.35, false);
-      g.add(left); g.add(right);
-      g.userData.left = left; g.userData.right = right;
-      const sign = box(0.06, 0.3, 0.5, emissiveMaterial(0x22ff77, 0.35), -0.06, 2.45, 0, false);
-      g.add(sign);
+      // A lift has to read as a lift from the far side of the lobby: two
+      // brushed leaves with a centre seam, a steel surround, a lit call
+      // button and a floor indicator. The model faces -Z, so the prop's rot
+      // turns the doors towards the room.
+      const DW = 1.14, DH = 2.10;           // door opening
+      const brushed = mat('metal', 1, 2.8, 0x8f959c);
+      const steel = mat('metal', 1, 1, 0x565b60);
+      const steelEdge = mat('metal', 1, 1, 0x2b2e31);
+      const dark = mat('metal', 1, 1, 0x14161a);
+
+      // the car behind the doors: a dark recess, so an opening reads as depth
+      g.add(box(DW + 0.02, DH + 0.02, 0.05, dark, 0, DH / 2, 0.04, false));
+      // jambs and header, proud of the wall
+      for (const s of [-1, 1]) {
+        g.add(box(0.10, DH + 0.20, 0.16, steel, s * (DW / 2 + 0.07), (DH + 0.20) / 2, -0.03, false));
+      }
+      g.add(box(DW + 0.26, 0.16, 0.16, steel, 0, DH + 0.10, -0.03, false));
+      // a steel sill so the doors do not float on the tile
+      g.add(box(DW + 0.16, 0.035, 0.20, steelEdge, 0, 0.017, -0.04, false));
+
+      // two leaves. The centre seam is a real gap between them, not a strip
+      // laid on top: a coplanar strip z-fights and shimmers while you walk.
+      const leaves = [];
+      const LEAF_W = DW / 2 - 0.014;
+      for (const s of [-1, 1]) {
+        const leaf = new THREE.Group();
+        leaf.position.set(s * DW / 4, 0, -0.055);
+        leaf.add(box(LEAF_W, DH, 0.045, brushed, 0, DH / 2, 0, false));
+        // kick plate at the bottom, worn bright
+        leaf.add(box(LEAF_W - 0.03, 0.20, 0.051, mat('metal', 1, 1, 0x7b828a), 0, 0.12, -0.003, false));
+        g.add(leaf);
+        leaves.push({ grp: leaf, s });
+      }
+      // a shadow line under the doors
+      g.add(box(DW - 0.02, 0.012, 0.055, dark, 0, 0.014, -0.058, false));
+
+      // floor indicator above the header
+      const indCanvas = document.createElement('canvas');
+      indCanvas.width = 128; indCanvas.height = 64;
+      const indTex = new THREE.CanvasTexture(indCanvas);
+      indTex.colorSpace = THREE.SRGBColorSpace;
+      const drawIndicator = (n, hue) => {
+        const c = indCanvas.getContext('2d');
+        c.fillStyle = '#080a0b'; c.fillRect(0, 0, 128, 64);
+        c.strokeStyle = 'rgba(160,170,180,0.22)'; c.lineWidth = 3;
+        c.strokeRect(2, 2, 124, 60);
+        c.fillStyle = hue;
+        // a seven-segment-ish digit, big enough to read from across the lobby
+        c.font = 'bold 54px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(String(n), 54, 36);
+        // direction arrow to the right of the digit
+        c.beginPath(); c.moveTo(88, 40); c.lineTo(110, 40); c.lineTo(99, 22); c.closePath(); c.fill();
+        indTex.needsUpdate = true;
+      };
+      drawIndicator(1, '#ffb257');
+      // a recessed housing, with the lit panel sunk into it
+      g.add(box(0.44, 0.26, 0.07, dark, 0, DH + 0.34, -0.045, false));
+      const indPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.20),
+        new THREE.MeshBasicMaterial({ map: indTex }));
+      indPanel.position.set(0, DH + 0.34, -0.0835);
+      indPanel.rotation.y = Math.PI;   // face the room, not the wall
+      g.add(indPanel);
+      const indLight = new THREE.PointLight(0xffb257, 0.30, 1.8, 2);
+      indLight.position.set(0, DH + 0.22, -0.34);
+      g.add(indLight);
+
+      // call button beside the doors
+      const plateX = DW / 2 + 0.30;
+      g.add(box(0.14, 0.30, 0.045, steel, plateX, 1.12, -0.05, false));
+      g.add(box(0.11, 0.27, 0.05, steelEdge, plateX, 1.12, -0.055, false));
+      const btnMat = new THREE.MeshStandardMaterial({
+        color: 0xffb347, emissive: 0xffa53a, emissiveIntensity: 1.4, roughness: 0.45, metalness: 0.1,
+      });
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.022, 16), btnMat);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(plateX, 1.15, -0.078);
+      g.add(btn);
+      const btnRing = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 6, 16),
+        mat('metal', 1, 1, 0x9aa0a6));
+      btnRing.position.set(plateX, 1.15, -0.072);
+      g.add(btnRing);
+      // a small engraved arrow under the button, so the plate reads as a lift call
+      g.add(box(0.05, 0.012, 0.02, mat('metal', 1, 1, 0xb8bec4), plateX, 1.02, -0.082, false));
+      const btnLight = new THREE.PointLight(0xffa53a, 0.9, 2.6, 2);
+      btnLight.position.set(plateX, 1.15, -0.22);
+      g.add(btnLight);
+
+      add(-(DW / 2 + 0.13), -0.14, DW / 2 + 0.44, 0.02);
+
+      // what the game calls on the way in and out of this prop
+      let flashTimer = null;
+      const setLamp = (hex) => {
+        btnMat.color.setHex(hex); btnMat.emissive.setHex(hex);
+        btnLight.color.setHex(hex); indLight.color.setHex(hex);
+      };
+      if (p) p._api = {
+        // the card was accepted: the leaves part and the car lights come up
+        open() {
+          drawIndicator(1, '#7dffa8');
+          setLamp(0x8dffb0);
+          const t0 = performance.now();
+          const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / 850);
+            const e = 1 - Math.pow(1 - k, 3);
+            for (const l of leaves) l.grp.position.x = l.s * (DW / 4 + e * (DW / 2 + 0.10));
+            if (k < 1) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        },
+        // no card: the reader refuses, red, three short flashes
+        refuse() {
+          if (flashTimer) clearTimeout(flashTimer);
+          let n = 0;
+          const blink = () => {
+            n++;
+            const red = n % 2 === 1;
+            setLamp(red ? 0xff2a1a : 0x3a1410);
+            drawIndicator(1, red ? '#ff3a28' : '#5a1410');
+            if (n < 6) flashTimer = setTimeout(blink, 130);
+            else {
+              flashTimer = setTimeout(() => {
+                setLamp(0xffb347); drawIndicator(1, '#ffb257'); flashTimer = null;
+              }, 260);
+            }
+          };
+          blink();
+        },
+        reset() {
+          if (flashTimer) clearTimeout(flashTimer);
+          setLamp(0xffb347); drawIndicator(1, '#ffb257');
+          for (const l of leaves) l.grp.position.x = l.s * DW / 4;
+        },
+      };
       break;
     }
     case 'stairdoor': {

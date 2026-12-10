@@ -85,12 +85,17 @@ export class PostFX {
     this.renderer = renderer;
     this.enabled = true;
     this.bloomOn = opts.bloom !== false;
+    // multisampling on the offscreen target: the scene is drawn into this
+    // target, so the canvas's own antialias flag never applied to it and every
+    // wall edge and window frame shimmered while the camera moved
+    this.samples = opts.samples === undefined ? 2 : opts.samples;
     const size = renderer.getSize(new THREE.Vector2());
     const pr = renderer.getPixelRatio();
     const w = Math.max(2, Math.floor(size.x * pr)), h = Math.max(2, Math.floor(size.y * pr));
     this.rt = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
       type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: false,
+      samples: this.samples,
     });
     this.rtB = new THREE.WebGLRenderTarget(Math.floor(w / 4), Math.floor(h / 4), {
       minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false,
@@ -130,6 +135,20 @@ export class PostFX {
     this.bloomOn = q.bloom;
     this.finalMat.uniforms.bloom.value = q.bloom ? 0.85 : 0.0;
     this.finalMat.uniforms.grain.value = q.grain;
+    // a multisampled target cannot be resampled in place: rebuild it when the
+    // sample count changes
+    const want = q.samples === undefined ? 2 : q.samples;
+    if (want !== this.samples) {
+      this.samples = want;
+      const old = this.rt;
+      const w = old.width, h = old.height;
+      this.rt = new THREE.WebGLRenderTarget(w, h, {
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+        type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: false,
+        samples: this.samples,
+      });
+      old.dispose();
+    }
   }
 
   setSize(w, h, pr) {
@@ -176,8 +195,8 @@ export class PostFX {
 }
 
 export const QUALITY = {
-  low:    { pr: 0.62, shadow: 0,    shadowSize: 512,  bloom: false, grain: 0.05,  dust: 60,  fog: 0.055 },
-  medium: { pr: 1.0,  shadow: 1024, shadowSize: 1024, bloom: false, grain: 0.07,  dust: 140, fog: 0.06 },
-  high:   { pr: 1.35, shadow: 2048, shadowSize: 2048, bloom: true,  grain: 0.08,  dust: 240, fog: 0.065 },
-  ultra:  { pr: 1.8,  shadow: 4096, shadowSize: 4096, bloom: true,  grain: 0.085, dust: 340, fog: 0.07 },
+  low:    { pr: 0.9,  shadow: 0,    shadowSize: 512,  bloom: false, grain: 0.035, dust: 60,  fog: 0.055, samples: 2 },
+  medium: { pr: 1.25, shadow: 1024, shadowSize: 1024, bloom: false, grain: 0.05,  dust: 140, fog: 0.06,  samples: 2 },
+  high:   { pr: 1.5,  shadow: 2048, shadowSize: 2048, bloom: true,  grain: 0.06,  dust: 240, fog: 0.065, samples: 4 },
+  ultra:  { pr: 2.0,  shadow: 4096, shadowSize: 4096, bloom: true,  grain: 0.06,  dust: 340, fog: 0.07,  samples: 4 },
 };

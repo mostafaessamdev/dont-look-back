@@ -176,7 +176,7 @@ export class Player {
     const cam = this.camera;
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
     this.ray.set(cam.position.clone(), dir);
-    this.ray.far = 2.9;
+    this.ray.far = 3.3;
     const objs = this.world.interactables.map((i) => i.object);
     const hits = this.ray.intersectObjects(objs, true);
     let found = null;
@@ -184,9 +184,41 @@ export class Player {
       let o = hits[0].object;
       while (o && !this.world.interactables.some((i) => i.object === o)) o = o.parent;
       found = this.world.interactables.find((i) => i.object === o);
-      if (found && hits[0].distance > 2.6) found = null;
+      const reach = found && found.kind === 'elevator' ? 3.1 : 2.6;
+      if (found && hits[0].distance > reach) found = null;
     }
+    // a ray has to land exactly on a small object, which on a phone is a coin
+    // toss; for the lift and for small pickups, take whatever is nearest and
+    // roughly in front of the player instead
+    if (!found) found = this.nearestInView(dir);
     this.target = found || null;
+  }
+
+  nearestInView(dir) {
+    const cam = this.camera.position;
+    const fl = Math.hypot(dir.x, dir.z) || 1;
+    const fx = dir.x / fl, fz = dir.z / fl;
+    const wp = new THREE.Vector3();
+    let best = null, bestScore = -1;
+    for (const i of this.world.interactables) {
+      if (!i.object || i.object.visible === false) continue;
+      // doors, wardrobes and panels are big and easy to aim at; only the lift
+      // and the small things on tables get the forgiving path
+      const kind = i.kind;
+      if (kind !== 'elevator' && kind !== 'item' && kind !== 'document') continue;
+      const reach = kind === 'elevator' ? 3.1 : 2.0;
+      i.object.getWorldPosition(wp);
+      const dx = wp.x - cam.x, dz = wp.z - cam.z;
+      const hd = Math.hypot(dx, dz);
+      if (hd > reach) continue;
+      const dy = wp.y - cam.y;
+      if (dy > 2.4 || dy < -2.1) continue;
+      const dot = (dx * fx + dz * fz) / (hd || 1);
+      if (dot < (kind === 'elevator' ? 0.55 : 0.8)) continue;
+      const score = dot - hd * 0.06;
+      if (score > bestScore) { bestScore = score; best = i; }
+    }
+    return best;
   }
 
   toggleTorch(audio) {

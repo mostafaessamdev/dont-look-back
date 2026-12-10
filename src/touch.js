@@ -93,6 +93,10 @@ export class TouchInput {
       body.touch-mode .menu-list { min-width: 72vw; }
       body.touch-mode #hud { font-size: 13px; }
       body.touch-mode #crosshair, body.touch-mode #keys, body.touch-mode #hint { display: none !important; }
+      /* the prompt is the only instruction on a phone, so it has to be readable */
+      body.touch-mode #prompt { font-size: 13px; letter-spacing: .12em; padding: 10px 16px;
+        top: calc(50% + 26px); background: rgba(6,6,8,.86); border-color: rgba(230,225,215,.42);
+        box-shadow: 0 6px 24px rgba(0,0,0,.7); max-width: 84vw; white-space: normal; text-align: center; }
       body.touch-mode .screen .panel, body.touch-mode .screen .box { max-height: 86vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
       body.touch-mode .btn { min-height: 44px; }
       body.touch-mode #menu .sub, body.touch-mode .foot { display: none; }
