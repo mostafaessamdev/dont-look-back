@@ -27,10 +27,16 @@ export class TouchInput {
 
   get active() { return this.enabled; }
 
-  // only show the controls while actually playing
+  // only show the controls while actually playing, and never over a document
   sync(mode) {
     if (!this.enabled || !this.wrap) return;
-    this.wrap.classList.toggle('hide', mode !== 'playing');
+    const overlay = !!(this.game && this.game.ui && this.game.ui.docOpen);
+    this.wrap.classList.toggle('hide', mode !== 'playing' || overlay);
+  }
+  hideForOverlay(on) {
+    if (!this.wrap) return;
+    const mode = this.game && this.game.state ? this.game.state.mode : 'playing';
+    this.wrap.classList.toggle('hide', on || mode !== 'playing');
   }
 
   build() {
@@ -119,7 +125,14 @@ export class TouchInput {
     this.wrap.addEventListener('pointermove', (e) => this.move_(e), { passive: false });
     window.addEventListener('pointerup', (e) => this.up(e));
     window.addEventListener('pointercancel', (e) => this.up(e));
-    window.addEventListener('touchmove', (e) => { if (this.enabled) e.preventDefault(); }, { passive: false });
+    // stop the page panning under the game, except inside a document, which has
+    // to scroll to be read to the end on a phone
+    const scrollable = (t) => !!(t && t.closest && t.closest('#doc .paper, .screen .panel, .screen .box'));
+    window.addEventListener('touchmove', (e) => {
+      if (!this.enabled) return;
+      if (scrollable(e.target)) return;
+      e.preventDefault();
+    }, { passive: false });
 
     for (const b of this.btns) {
       b.addEventListener('pointerdown', (e) => {
