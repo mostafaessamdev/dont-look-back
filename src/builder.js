@@ -648,16 +648,34 @@ export function buildWorld(level, quality) {
   }
 
   // ---- items
+  const glintTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    const gr = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,236,190,0.95)');
+    gr.addColorStop(0.35, 'rgba(255,206,130,0.35)');
+    gr.addColorStop(1, 'rgba(255,190,110,0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const glintMaterial = (type) => new THREE.SpriteMaterial({
+    map: glintTex, color: type === 'battery' ? 0xcfe0ff : 0xffd79a,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85,
+  });
   const itemObjs = [];
   for (const it of level.items) {
     const g = new THREE.Group();
     g.position.set(it.x, it.y || 0.4, it.z);
     let mesh;
     if (it.type === 'key') {
-      mesh = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12), mat('metal', 1, 1, 0xc8a860));
+      // a key has to be findable in a dark room: full-size bow and shaft, plus
+      // a warm glint so it reads from a few metres away
+      mesh = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 18), mat('metal', 1, 1, 0xd8b46a));
       mesh.rotation.x = Math.PI / 2;
-      const shaft = box(0.012, 0.012, 0.1, mat('metal', 1, 1, 0xc8a860), 0, 0, 0.07);
+      const shaft = box(0.022, 0.022, 0.16, mat('metal', 1, 1, 0xd8b46a), 0, 0, 0.11);
       g.add(shaft);
+      const bit = box(0.05, 0.022, 0.03, mat('metal', 1, 1, 0xd8b46a), 0.02, 0, 0.17);
+      g.add(bit);
     } else if (it.type === 'card') {
       mesh = box(0.09, 0.005, 0.055, new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.4, metalness: 0.2, emissive: 0x222018, emissiveIntensity: 0.4 }));
     } else {
@@ -665,11 +683,19 @@ export function buildWorld(level, quality) {
         new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.35, metalness: 0.7, emissive: 0x0a0c10 }));
     }
     g.add(mesh);
-    const pick = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 6),
+    // every pickup gets a soft glint and a small warm light so nothing the
+    // player needs is invisible in the dark
+    const glint = new THREE.Sprite(glintMaterial(it.type));
+    glint.scale.set(0.42, 0.42, 1);
+    g.add(glint);
+    const glow = new THREE.PointLight(it.type === 'battery' ? 0xbfd4ff : 0xffc477, 1.7, 3.4, 2);
+    glow.position.y = 0.05;
+    g.add(glow);
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(0.34, 6, 6),
       new THREE.MeshBasicMaterial({ visible: false }));
     g.add(pick);
     root.add(g);
-    const obj = { data: it, group: g, taken: false, pick };
+    const obj = { data: it, group: g, taken: false, pick, baseY: g.position.y, phase: Math.random() * Math.PI * 2, glint, glow };
     itemObjs.push(obj);
     interactables.push({
       object: pick, kind: 'item', ref: obj, label: it.name,
