@@ -308,6 +308,15 @@ class Game {
 
     this.player = new Player(this.camera, this.world);
     this.touch = new TouchInput(this);
+    if (this.ui) {
+      this.ui.onDocOpen = (on) => {
+        if (this.touch) this.touch.hideForOverlay(on);
+        // closing a page must hand the mouse back on desktop, or the player is
+        // left with a live game and no look control
+        if (!on && this.state && this.state.mode === 'playing' && (!this.touch || !this.touch.active)) this.lockMouse();
+      };
+      this.ui.bindDocClose();
+    }
     if (this.touch.active) {
       // phones default to the low tier with auto-downgrade left on; the
       // settings screen can raise it back up
@@ -654,6 +663,7 @@ class Game {
     if (door.state === 'open') return;
     door.state = 'open';
     door.collider.enabled = false;
+    if (!byEnemy && door.data && door.data.hint) this.ui.hint(door.data.hint, 5200);
     if (this.audio && !silent) this.audio.door({ x: door.data.x, y: 1.2, z: door.data.z }, true);
     if (this.audio && byEnemy) this.audio.door({ x: door.data.x, y: 1.2, z: door.data.z }, true);
     if (byEnemy && this.enemy) this.enemy.hearNoise(door.data.x, door.data.z, 1);
@@ -867,6 +877,7 @@ class Game {
       this.player.update(dt, this.input(), this.audio, this.ui);
       this.updateSurface();
       this.updateDoors(dt);
+      this.updateItems(dt);
       this.updateLights(dt);
       this.updateEnemy(dt);
       this.updateTriggers();
@@ -933,6 +944,18 @@ class Game {
       }
     }
     p.surface = 'tile';
+  }
+
+  updateItems(dt) {
+    // a slow turn and bob so a key on a surface catches the eye, and the glint
+    // stays steady; nothing here is gameplay, it is only findability
+    const t = this.clock ? this.clock.elapsedTime : performance.now() * 0.001;
+    for (const it of this.world.items) {
+      if (it.taken) continue;
+      it.group.rotation.y += dt * 0.9;
+      it.group.position.y = it.baseY + Math.sin(t * 1.6 + it.phase) * 0.018;
+      if (it.glint) it.glint.material.opacity = 0.62 + Math.sin(t * 2.3 + it.phase) * 0.22;
+    }
   }
 
   updateDoors(dt) {
