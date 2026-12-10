@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10h';
-import { buildWorld } from './builder.js?v=2026-12-10h';
-import { setAnisotropy } from './materials.js?v=2026-12-10h';
-import { Player } from './player.js?v=2026-12-10h';
-import { Stalker } from './enemy.js?v=2026-12-10h';
-import { AudioDirector } from './audio.js?v=2026-12-10h';
-import { PostFX, QUALITY } from './postfx.js?v=2026-12-10h';
-import { UI } from './ui.js?v=2026-12-10h';
-import { ScriptedEvents } from './events.js?v=2026-12-10h';
-import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10h';
-import { clamp, dist } from './util.js?v=2026-12-10h';
-import { TouchInput } from './touch.js?v=2026-12-10h';
+import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10i';
+import { buildWorld } from './builder.js?v=2026-12-10i';
+import { setAnisotropy } from './materials.js?v=2026-12-10i';
+import { Player } from './player.js?v=2026-12-10i';
+import { Stalker } from './enemy.js?v=2026-12-10i';
+import { AudioDirector } from './audio.js?v=2026-12-10i';
+import { PostFX, QUALITY } from './postfx.js?v=2026-12-10i';
+import { UI } from './ui.js?v=2026-12-10i';
+import { ScriptedEvents } from './events.js?v=2026-12-10i';
+import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10i';
+import { clamp, dist } from './util.js?v=2026-12-10i';
+import { TouchInput } from './touch.js?v=2026-12-10i';
 
 function disposeTree(root) {
   root.traverse?.((o) => {
@@ -702,7 +702,7 @@ class Game {
           this.audio.pickup();
         } else {
           this.audio.deny();
-          this.ui.toast(key === 'key404' ? 'Locked. It needs a key.' : 'Locked. Maintenance key required.');
+          this.ui.toast(d.data.lockText || (key === 'key404' ? 'Locked. It needs a key.' : 'Locked. Maintenance key required.'));
         }
         return;
       }
