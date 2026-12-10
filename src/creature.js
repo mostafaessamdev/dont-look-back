@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, mulberry32 } from './util.js';
+import { clamp, mulberry32 } from './util.js?v=2026-12-10d';
 
 
 // ---------------------------------------------------------------- normal map

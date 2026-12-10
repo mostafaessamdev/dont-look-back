@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { getMaterial, emissiveMaterial } from './materials.js';
-import { getTexture } from './textures.js';
-import { clamp } from './util.js';
-import { dressProp } from './furniture.js';
+import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10d';
+import { getTexture } from './textures.js?v=2026-12-10d';
+import { clamp } from './util.js?v=2026-12-10d';
+import { dressProp } from './furniture.js?v=2026-12-10d';
 
 const WALL_T = 0.17;
 const DOOR_H = 2.06;
@@ -291,6 +291,61 @@ function propMesh(type, p, level) {
       // button and a floor indicator. The model faces -Z, so the prop's rot
       // turns the doors towards the room.
       const DW = 1.14, DH = 2.10;           // door opening
+      // Two levels end at something that is not a lift: level 3 at a floor
+      // hatch, level 5 at a bolted roof door. Give them their own faces, or
+      // the player is told to use a hatch and shown a lift.
+      if (p && (p.hatch || p.roofDoor)) {
+        const vSteel = mat('metal', 1, 1, 0x565b60);
+        const vDark = mat('metal', 1, 1, 0x14161a);
+        const vEdge = mat('metal', 1, 1, 0x3c4045);
+        const lampMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xffa53a, emissiveIntensity: 1.3, roughness: 0.5, metalness: 0.1 });
+        if (p.hatch) {
+          // a floor hatch: steel plate, raised rim, handle socket, one lamp
+          g.add(box(1.16, 0.05, 1.16, vSteel, 0, 0.025, 0, false));
+          g.add(box(1.26, 0.08, 0.09, vEdge, 0, 0.04, 0.62, false));
+          g.add(box(1.26, 0.08, 0.09, vEdge, 0, 0.04, -0.62, false));
+          g.add(box(0.09, 0.08, 1.26, vEdge, 0.62, 0.04, 0, false));
+          g.add(box(0.09, 0.08, 1.26, vEdge, -0.62, 0.04, 0, false));
+          // hinge line and the empty socket where a handle used to be
+          g.add(box(0.90, 0.014, 0.022, vDark, 0, 0.052, -0.40, false));
+          g.add(box(0.20, 0.035, 0.12, vDark, 0.20, 0.056, 0.34, false));
+          g.add(box(0.03, 0.022, 0.03, lampMat, -0.24, 0.062, 0.34, false));
+          const hl = new THREE.PointLight(0xffa53a, 0.45, 1.6, 2); hl.position.set(0, 0.32, 0); g.add(hl);
+        } else {
+          // a steel door with a lever handle and a keyed lock
+          g.add(box(1.10, 2.10, 0.06, vSteel, 0, 1.05, -0.03, false));
+          g.add(box(0.09, 2.20, 0.16, vEdge, -0.60, 1.10, -0.04, false));
+          g.add(box(0.09, 2.20, 0.16, vEdge, 0.60, 1.10, -0.04, false));
+          g.add(box(1.30, 0.16, 0.16, vEdge, 0, 2.16, -0.04, false));
+          g.add(box(0.22, 0.05, 0.05, mat('metal', 1, 1, 0x9aa0a6), 0.40, 1.02, -0.09, false));
+          g.add(box(0.05, 0.10, 0.05, mat('metal', 1, 1, 0x9aa0a6), 0.31, 1.02, -0.07, false));
+          g.add(box(0.11, 0.15, 0.04, vDark, 0.40, 0.86, -0.07, false));
+          g.add(box(0.03, 0.03, 0.02, lampMat, 0.40, 0.86, -0.095, false));
+          const dl = new THREE.PointLight(0xffa53a, 0.35, 1.7, 2); dl.position.set(0.3, 1.0, -0.3); g.add(dl);
+          add(-0.70, -0.14, 0.70, 0.02);
+        }
+        let vFlash = null;
+        if (p) p._api = {
+          open() { lampMat.color.setHex(0x8dffb0); lampMat.emissive.setHex(0x8dffb0); },
+          refuse() {
+            if (vFlash) clearTimeout(vFlash);
+            let n = 0;
+            const blink = () => {
+              n++;
+              const red = n % 2 === 1;
+              lampMat.color.setHex(red ? 0xff2a1a : 0x3a1410);
+              lampMat.emissive.setHex(red ? 0xff2a1a : 0x3a1410);
+              if (n < 6) vFlash = setTimeout(blink, 130);
+              else vFlash = setTimeout(() => {
+                lampMat.color.setHex(0xffb347); lampMat.emissive.setHex(0xffa53a); vFlash = null;
+              }, 260);
+            };
+            blink();
+          },
+        };
+        break;
+      }
+
       const brushed = mat('metal', 1, 2.8, 0x8f959c);
       const steel = mat('metal', 1, 1, 0x565b60);
       const steelEdge = mat('metal', 1, 1, 0x2b2e31);
