@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, angleLerp } from './util.js?v=2026-12-10f';
+import { clamp, angleLerp } from './util.js?v=2026-12-10h';
 
 const EYE_STAND = 1.66, EYE_CROUCH = 1.02, RADIUS = 0.31;
 
