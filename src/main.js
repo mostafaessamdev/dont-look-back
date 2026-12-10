@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10f';
-import { buildWorld } from './builder.js?v=2026-12-10f';
-import { setAnisotropy } from './materials.js?v=2026-12-10f';
-import { Player } from './player.js?v=2026-12-10f';
-import { Stalker } from './enemy.js?v=2026-12-10f';
-import { AudioDirector } from './audio.js?v=2026-12-10f';
-import { PostFX, QUALITY } from './postfx.js?v=2026-12-10f';
-import { UI } from './ui.js?v=2026-12-10f';
-import { ScriptedEvents } from './events.js?v=2026-12-10f';
-import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10f';
-import { clamp, dist } from './util.js?v=2026-12-10f';
-import { TouchInput } from './touch.js?v=2026-12-10f';
+import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10g';
+import { buildWorld } from './builder.js?v=2026-12-10g';
+import { setAnisotropy } from './materials.js?v=2026-12-10g';
+import { Player } from './player.js?v=2026-12-10g';
+import { Stalker } from './enemy.js?v=2026-12-10g';
+import { AudioDirector } from './audio.js?v=2026-12-10g';
+import { PostFX, QUALITY } from './postfx.js?v=2026-12-10g';
+import { UI } from './ui.js?v=2026-12-10g';
+import { ScriptedEvents } from './events.js?v=2026-12-10g';
+import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10g';
+import { clamp, dist } from './util.js?v=2026-12-10g';
+import { TouchInput } from './touch.js?v=2026-12-10g';
 
 function disposeTree(root) {
   root.traverse?.((o) => {
@@ -1040,7 +1040,7 @@ class Game {
     this.ui.setBattery(p.battery);
     this.ui.setStamina(p.stamina);
     const t = p.target;
-    if (p.hidden) this.ui.setPrompt(this.promptKey() + ' Come out');
+    if (p.hidden) this.ui.setPrompt('Come out', this.promptKey());
     else if (t) {
       let label = t.getLabel ? t.getLabel() : t.label;
       // every level ends at its own kind of door, so name the thing that is
@@ -1054,7 +1054,7 @@ class Game {
           label = it ? 'Needs ' + it.name : 'Locked';
         }
       }
-      this.ui.setPrompt(this.promptKey() + ' ' + label);
+      this.ui.setPrompt(label, this.promptKey());
     } else this.ui.setPrompt('');
     // the key list only shows up while you are looking at something that
     // actually wants a key you do not have yet

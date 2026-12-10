@@ -1,5 +1,5 @@
-import { clamp } from './util.js?v=2026-12-10f';
-import { saveSettings, loadSettings } from './save.js?v=2026-12-10f';
+import { clamp } from './util.js?v=2026-12-10g';
+import { saveSettings, loadSettings } from './save.js?v=2026-12-10g';
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,9 +49,21 @@ export class UI {
     this.el.objective.style.opacity = '0';
     setTimeout(() => { this.el.objective.textContent = txt; this.el.objective.style.opacity = '1'; }, 220);
   }
-  setPrompt(txt) {
-    if (txt) { this.el.prompt.textContent = txt; this.el.prompt.classList.add('on'); }
-    else this.el.prompt.classList.remove('on');
+  // the key hint and the action read as two parts, so "TAP" never runs into
+  // the words after it and looks like one broken string
+  setPrompt(txt, key) {
+    const el = this.el.prompt;
+    if (!txt) { el.classList.remove('on'); return; }
+    el.textContent = '';
+    if (key) {
+      const k = document.createElement('span');
+      k.className = 'k'; k.textContent = key;
+      el.appendChild(k);
+    }
+    const l = document.createElement('span');
+    l.textContent = txt;
+    el.appendChild(l);
+    el.classList.add('on');
   }
   setBattery(v) {
     this.el.batteryFill.style.width = Math.round(v * 100) + '%';
