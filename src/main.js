@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10j';
-import { buildWorld } from './builder.js?v=2026-12-10j';
-import { setAnisotropy } from './materials.js?v=2026-12-10j';
-import { Player } from './player.js?v=2026-12-10j';
-import { Stalker } from './enemy.js?v=2026-12-10j';
-import { AudioDirector } from './audio.js?v=2026-12-10j';
-import { PostFX, QUALITY } from './postfx.js?v=2026-12-10j';
-import { UI } from './ui.js?v=2026-12-10j';
-import { ScriptedEvents } from './events.js?v=2026-12-10j';
-import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10j';
-import { clamp, dist } from './util.js?v=2026-12-10j';
-import { TouchInput } from './touch.js?v=2026-12-10j';
+import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10k';
+import { buildWorld } from './builder.js?v=2026-12-10k';
+import { setAnisotropy } from './materials.js?v=2026-12-10k';
+import { Player } from './player.js?v=2026-12-10k';
+import { Stalker } from './enemy.js?v=2026-12-10k';
+import { AudioDirector } from './audio.js?v=2026-12-10k';
+import { PostFX, QUALITY } from './postfx.js?v=2026-12-10k';
+import { UI } from './ui.js?v=2026-12-10k';
+import { ScriptedEvents } from './events.js?v=2026-12-10k';
+import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10k';
+import { clamp, dist } from './util.js?v=2026-12-10k';
+import { TouchInput } from './touch.js?v=2026-12-10k';
 
 function disposeTree(root) {
   root.traverse?.((o) => {
@@ -80,7 +80,10 @@ class Game {
     const q = QUALITY[st.quality] || QUALITY.medium;
     this.q = q;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio(Math.min(q.pr, dpr));
+    // renderScaleCap is the last-resort performance fallback: it can pull the
+    // render scale down below the tier's own value, never above it
+    const cap = this.renderScaleCap || 99;
+    this.renderer.setPixelRatio(Math.min(q.pr, dpr, cap));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     const shadowsOn = st.shadows && q.shadow > 0;
     this.renderer.shadowMap.enabled = shadowsOn;
@@ -113,7 +116,7 @@ class Game {
     if (this.dust) this.dust.visible = q.dust > 0 && st.post;
     if (this.camera && this.camera.fov !== st.fov) { this.camera.fov = st.fov; this.camera.updateProjectionMatrix(); }
     if (this.audio) this.audio.setVolumes(st.master, st.amb, st.sfx);
-    const scale = Math.min(q.pr, dpr);
+    const scale = Math.min(q.pr, dpr, cap);
     const el = document.getElementById('valScale');
     if (el) el.textContent = scale.toFixed(2) + 'x';
     this.qualityName = st.quality;
@@ -930,6 +933,11 @@ class Game {
         this.ui.syncControls();
         this.applySettings();
         this.ui.toast('Graphics lowered to ' + order[i + 1].toUpperCase() + ' for performance', 3600);
+      } else if (!this.renderScaleCap || this.renderScaleCap > 1.5) {
+        // already on the lowest tier: the last thing left is render scale
+        this.renderScaleCap = 1.5;
+        this.applySettings();
+        this.ui.toast('Render scale lowered to 1.50x for performance', 3600);
       } else if (this.ui.settings.post) {
         this.ui.settings.post = false;
         saveSettingsSafe(this.ui.settings);
@@ -967,7 +975,7 @@ class Game {
 
   updateDoors(dt) {
     for (const d of this.world.doors) {
-      const target = d.state === 'open' ? 1.32 : 0;
+      const target = d.state === 'open' ? 1.45 : 0;
       d.built.angle += (target - d.built.angle) * Math.min(1, dt * 5.2);
       d.built.leafGrp.rotation.y = -d.built.angle;
     }
