@@ -75,7 +75,7 @@ export function buildLevel5() {
   P('plant', 25.6, 13.6, 0);
 
   // ---------------------------------------------------------------- items
-  I({ id: 'roof-key', name: 'Roof key', key: 'roofKey', x: -11.0, z: 9.4, y: 1.0 });
+  I({ id: 'roof-key', type: 'key', name: 'Roof key', key: 'roofKey', x: -11.0, z: 9.4, y: 1.0 });
   I({ id: 'bat-r1', name: 'Battery', key: 'battery', x: -24.0, z: -5.0, y: 0.9 });
   I({ id: 'bat-r2', name: 'Battery', key: 'battery', x: 2.0, z: -1.6, y: 0.9 });
   I({ id: 'bat-r3', name: 'Battery', key: 'battery', x: 38.0, z: 6.0, y: 0.9 });

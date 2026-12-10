@@ -73,7 +73,7 @@ export function buildLevel4() {
   L({ id: 'lift-l1', type: 'bulb', x: 19, z: 0, y: 3.4, always: true, intensity: 2.4, color: 0xffc070, flicker: 0.5 });
 
   // ---------------------------------------------------------------- items
-  I({ id: 'lift-keyring', name: 'Lift keyring', key: 'liftKey', x: 7.5, z: -9.0, y: 1.0, sets: 'boiler' });
+  I({ id: 'lift-keyring', type: 'key', name: 'Lift keyring', key: 'liftKey', x: 7.5, z: -9.0, y: 1.0, sets: 'boiler' });
   I({ id: 'bat-b1', name: 'Battery', key: 'battery', x: -24.0, z: -6.0, y: 0.9 });
   I({ id: 'bat-b2', name: 'Battery', key: 'battery', x: -2.0, z: 6.0, y: 0.9 });
   I({ id: 'bat-b3', name: 'Battery', key: 'battery', x: 9.0, z: 6.0, y: 0.9 });

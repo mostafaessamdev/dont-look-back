@@ -73,8 +73,8 @@ export function buildLevel3() {
   L({ id: 'hat-l1', type: 'bulb', x: 50, z: 0, y: 2.7, power: true, intensity: 3.2, color: 0x8ad8ff, flicker: 0.4 });
 
   // ---------------------------------------------------------------- items
-  I({ id: 'valve-wrench', name: 'Valve wrench', key: 'valveWrench', x: 28.5, z: -8.6, y: 1.0, sets: 'pump' });
-  I({ id: 'hatch-handle', name: 'Hatch handle', key: 'hatchHandle', x: 38.2, z: 4.6, y: 1.0 });
+  I({ id: 'valve-wrench', type: 'key', name: 'Valve wrench', key: 'valveWrench', x: 28.5, z: -8.6, y: 1.0, sets: 'pump' });
+  I({ id: 'hatch-handle', type: 'key', name: 'Hatch handle', key: 'hatchHandle', x: 38.2, z: 4.6, y: 1.0 });
   I({ id: 'bat-f1', name: 'Battery', key: 'battery', x: 10.4, z: 2.2, y: 0.9 });
   I({ id: 'bat-f2', name: 'Battery', key: 'battery', x: 34.0, z: -1.6, y: 0.9 });
   I({ id: 'bat-f3', name: 'Battery', key: 'battery', x: 47.4, z: 3.0, y: 0.9 });

@@ -144,8 +144,8 @@ export function buildLevel2() {
   }
 
   // ---------------------------------------------------------------- items
-  I({ id: 'nurse-keys', name: 'Night nurse keyring', key: 'nurseKeys', x: 14.4, z: -7.3, y: 1.0, sets: 'generator' });
-  I({ id: 'lift-card', name: 'Elevator card', key: 'liftCard', x: 25.4, z: -6.2, y: 0.9, sets: 'escape' });
+  I({ id: 'nurse-keys', type: 'key', name: 'Night nurse keyring', key: 'nurseKeys', x: 14.4, z: -7.3, y: 1.24, sets: 'generator' });
+  I({ id: 'lift-card', type: 'card', name: 'Elevator card', key: 'liftCard', x: 25.4, z: -6.2, y: 0.9, sets: 'escape' });
   I({ id: 'bat-h1', name: 'Battery', key: 'battery', x: -20.0, z: -6.0, y: 0.9 });
   I({ id: 'bat-h2', name: 'Battery', key: 'battery', x: 4.0, z: 6.0, y: 0.9 });
 
