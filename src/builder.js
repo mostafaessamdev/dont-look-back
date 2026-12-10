@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10j';
-import { getTexture } from './textures.js?v=2026-12-10j';
-import { clamp } from './util.js?v=2026-12-10j';
-import { dressProp } from './furniture.js?v=2026-12-10j';
+import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10k';
+import { getTexture } from './textures.js?v=2026-12-10k';
+import { clamp } from './util.js?v=2026-12-10k';
+import { dressProp } from './furniture.js?v=2026-12-10k';
 
 const WALL_T = 0.17;
 const DOOR_H = 2.06;
