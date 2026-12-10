@@ -228,7 +228,7 @@ export function buildLevel1() {
   P('toilet', A203.x1 - 0.7, 8.9, Math.PI);
 
   // lobby
-  P('elevator', 25.5, 5.2, -Math.PI / 2);   // doors face west
+  P('elevator', 25.5, 5.2, Math.PI / 2);    // doors face west, into the lobby
   P('stairdoor', 24.4, 9.5, Math.PI);        // chained metal door
   P('bench', 12.6, 8.6, 0);
   P('plant', 20.0, 8.8, 0);
@@ -245,7 +245,8 @@ export function buildLevel1() {
   L({ id: 'exitE', type: 'exit', x: 25.7, z: 0, y: 2.4, always: true });
   L({ id: 'r404bulb', type: 'bulb', x: R404X0 + 3.4, z: -5.4, y: 2.4, always: true, intensity: 9, color: 0xffb070 });
   L({ id: 'lobbyBulb', type: 'bulb', x: 18, z: 5.0, y: 2.7, power: true, intensity: 9, color: 0xffd8a0 });
-  L({ id: 'elevSign', type: 'exit', x: 24.9, z: 5.2, y: 2.6, always: true, color: 0x66ff88 });
+  // mounted on the wall over the lift, not floating in the room
+  L({ id: 'elevSign', type: 'exit', x: 25.40, z: 5.2, y: 2.72, always: true, color: 0x66ff88 });
   // moonlight through windows (dim, no shadow)
   for (const r of rooms) {
     if (r.corridor) continue;
