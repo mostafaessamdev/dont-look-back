@@ -195,7 +195,7 @@ export class PostFX {
 }
 
 export const QUALITY = {
-  low:    { pr: 1.5,  shadow: 0,    shadowSize: 512,  bloom: false, grain: 0.035, dust: 60,  fog: 0.055, samples: 2 },
+  low:    { pr: 2.0,  shadow: 0,    shadowSize: 512,  bloom: false, grain: 0, dust: 60,  fog: 0.055, samples: 2 },
   medium: { pr: 1.75, shadow: 1024, shadowSize: 1024, bloom: false, grain: 0.05,  dust: 140, fog: 0.06,  samples: 2 },
   high:   { pr: 2.0,  shadow: 2048, shadowSize: 2048, bloom: true,  grain: 0.06,  dust: 240, fog: 0.065, samples: 4 },
   ultra:  { pr: 2.0,  shadow: 4096, shadowSize: 4096, bloom: true,  grain: 0.06,  dust: 340, fog: 0.07,  samples: 4 },
