@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10i';
-import { getTexture } from './textures.js?v=2026-12-10i';
-import { clamp } from './util.js?v=2026-12-10i';
-import { dressProp } from './furniture.js?v=2026-12-10i';
+import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10j';
+import { getTexture } from './textures.js?v=2026-12-10j';
+import { clamp } from './util.js?v=2026-12-10j';
+import { dressProp } from './furniture.js?v=2026-12-10j';
 
 const WALL_T = 0.17;
 const DOOR_H = 2.06;
@@ -671,7 +671,7 @@ function buildDoor(d) {
   else { grp.rotation.y = Math.PI / 2; leafGrp.position.x = -w / 2; }
   grp.add(leafGrp);
   // frame
-  const fr = box(w + 0.12, 0.1, 0.24, mat('wood', 1, 1, 0x2e2418), 0, h + 0.03, 0, false);
+  const fr = box(w, 0.1, 0.2, mat('wood', 1, 1, 0x2e2418), 0, h + 0.03, 0, false);
   if (d.axis !== 'x') fr.rotation.y = Math.PI / 2;
   grp.add(fr);
   return { group: grp, leafGrp, leaf, open: false, angle: 0 };
