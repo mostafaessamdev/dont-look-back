@@ -147,7 +147,7 @@ export function buildLevel1() {
 
   // 103 — the key apartment
   P('sofa', A103.x0 + 1.8, -3.0, 0);
-  P('tv', A103.x0 + 1.8, -5.6, 0);
+  P('tv', A103.x0 + 0.9, -5.6, 0);
   P('table', A103.x0 + 4.4, -4.4, 0);
   P('chair', A103.x0 + 4.4, -3.4, Math.PI);
   P('kitchenCounter', A103.x0 + 6.6, -9.15, 0);
