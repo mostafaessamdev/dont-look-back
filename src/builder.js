@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10d';
-import { getTexture } from './textures.js?v=2026-12-10d';
-import { clamp } from './util.js?v=2026-12-10d';
-import { dressProp } from './furniture.js?v=2026-12-10d';
+import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10f';
+import { getTexture } from './textures.js?v=2026-12-10f';
+import { clamp } from './util.js?v=2026-12-10f';
+import { dressProp } from './furniture.js?v=2026-12-10f';
 
 const WALL_T = 0.17;
 const DOOR_H = 2.06;
@@ -728,6 +728,21 @@ export function buildWorld(level, quality) {
   // every apartment doorway and block it
   const doorCuts = (level.doors || []).map((d) => ({ x: d.x, z: d.z, w: d.w, axis: d.axis }));
 
+  // an opening a room declares on a corridor wall has to be cut in the
+  // corridor's own wall as well: the corridor is one long wall from end to end
+  // and used to run straight past every doorway that opened onto it, so rooms
+  // off a corridor were sealed. Only corridor walls get this, because outside
+  // rooms sit against each other on shared lines for other reasons.
+  const roomGapCuts = [];
+  for (const r2 of level.rooms) {
+    for (const d of (r2.doors || [])) {
+      if (d.side === 'z0') roomGapCuts.push({ x: d.at, z: r2.z0, w: d.w, axis: 'x' });
+      else if (d.side === 'z1') roomGapCuts.push({ x: d.at, z: r2.z1, w: d.w, axis: 'x' });
+      else if (d.side === 'x0') roomGapCuts.push({ x: r2.x0, z: d.at, w: d.w, axis: 'z' });
+      else if (d.side === 'x1') roomGapCuts.push({ x: r2.x1, z: d.at, w: d.w, axis: 'z' });
+    }
+  }
+
   for (const r of level.rooms) {
     const sides = [
       { side: 'z0', a: [r.x0, r.z0], b: [r.x1, r.z0] },
@@ -742,7 +757,8 @@ export function buildWorld(level, quality) {
       const end = horiz ? r.x1 : r.z1;
       const gaps = (r.doors || []).filter((d) => d.side === s.side)
         .map((d) => ({ c: d.at, w: d.w }));
-      for (const d of doorCuts) {
+      const cuts = r.corridor ? doorCuts.concat(roomGapCuts) : doorCuts;
+      for (const d of cuts) {
         const onLine = horiz ? Math.abs(d.z - line) < 0.06 : Math.abs(d.x - line) < 0.06;
         const along = horiz ? d.x : d.z;
         if (onLine && along > start - 0.2 && along < end + 0.2) gaps.push({ c: along, w: d.w });

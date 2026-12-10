@@ -1,5 +1,5 @@
 // Audio director: everything synthesised with WebAudio, no asset files.
-import { clamp } from './util.js?v=2026-12-10d';
+import { clamp } from './util.js?v=2026-12-10f';
 
 export class AudioDirector {
   constructor() {

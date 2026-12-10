@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { clamp, dist, segBox, angleLerp, rnd } from './util.js?v=2026-12-10d';
-import { buildCreature } from './creature.js?v=2026-12-10d';
+import { clamp, dist, segBox, angleLerp, rnd } from './util.js?v=2026-12-10f';
+import { buildCreature } from './creature.js?v=2026-12-10f';
 
 const SIGHT = 15.5;
 const FOV = Math.PI * 0.62;
