@@ -89,16 +89,27 @@
     opacity:0;transition:opacity .35s}
 
   /* ---------- document ---------- */
-  #doc{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
-    background:rgba(0,0,0,.72);backdrop-filter:blur(2px)}
-  #doc .paper{width:min(90vw,560px);max-height:82vh;overflow:auto;background:#d9d2c2;color:#1c1a17;padding:34px 36px;
+  #doc{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.72);backdrop-filter:blur(2px);touch-action:pan-y}
+  #doc .paper{position:relative;width:min(90vw,560px);max-height:82vh;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;touch-action:pan-y;background:#d9d2c2;color:#1c1a17;padding:34px 36px;
     box-shadow:0 30px 90px rgba(0,0,0,.9);font-family:"Courier New",Courier,monospace;font-size:13px;line-height:1.75;
     background-image:radial-gradient(circle at 20% 10%,rgba(120,100,70,.16),transparent 60%),
       radial-gradient(circle at 85% 90%,rgba(90,70,50,.18),transparent 55%)}
   #doc .paper h3{font-size:15px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:16px;font-weight:700}
   #doc .paper p{margin-bottom:12px}
   #doc .paper .sig{margin-top:18px;color:#4a443c;font-style:italic}
-  #doc .close{margin-top:22px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#5b544a}
+  #doc .close{margin-top:14px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#5b544a;text-align:center}
+  /* a document always has a thumb-sized way out, on the paper itself */
+  #doc .doc-close{display:none;position:absolute;top:12px;right:12px;min-width:76px;height:48px;
+    border:1px solid rgba(40,34,26,.35);background:rgba(40,34,26,.08);color:#2a251e;border-radius:8px;
+    font:700 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;cursor:pointer;z-index:2}
+  #doc .doc-close.wide{display:none;position:static;width:100%;height:52px;margin-top:20px;font-size:13px}
+  body.touch-mode #doc .doc-close{display:block}
+  body.touch-mode #doc .paper{padding:26px 22px 22px}
+  body.touch-mode #doc .close{display:none}
+  /* nothing of the control layer may draw over an open page */
+  body.doc-open #touchui, body.doc-open #hud{display:none !important}
 
   /* ---------- death / win ---------- */
   #dead,#win{background:rgba(0,0,0,.88)}
@@ -221,10 +232,12 @@
   </div>
 
   <div id="doc" class="hidden">
+    <button id="docClose" class="doc-close" aria-label="Put it down">CLOSE</button>
     <div class="paper">
       <h3 id="docTitle"></h3>
       <div id="docBody"></div>
-      <div class="close">[E] or [Esc] to put it down</div>
+      <button id="docCloseBottom" class="doc-close wide">PUT IT DOWN</button>
+      <div class="close">[E] or [Esc] on desktop</div>
     </div>
   </div>
 
