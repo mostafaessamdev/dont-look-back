@@ -89,9 +89,30 @@ export class UI {
     this.el.docTitle.textContent = doc.title;
     this.el.docBody.innerHTML = doc.body.map((p) => `<p>${p}</p>`).join('') + (doc.sig ? `<div class="sig">${doc.sig}</div>` : '');
     this.el.doc.classList.remove('hidden');
+    const paper = this.el.doc.querySelector('.paper');
+    if (paper) paper.scrollTop = 0;
     this.docOpen = true;
+    // on a phone the movement and action buttons used to sit on top of the
+    // page and there was no way out of it: hide the whole control layer and
+    // give the page its own close controls
+    document.body.classList.add('doc-open');
+    if (this.onDocOpen) this.onDocOpen(true);
   }
-  closeDoc() { this.el.doc.classList.add('hidden'); this.docOpen = false; }
+  closeDoc() {
+    if (!this.docOpen) return;
+    this.el.doc.classList.add('hidden');
+    this.docOpen = false;
+    document.body.classList.remove('doc-open');
+    if (this.onDocOpen) this.onDocOpen(false);
+  }
+  bindDocClose() {
+    const doc = this.el.doc;
+    const x = document.getElementById('docClose');
+    const bottom = document.getElementById('docCloseBottom');
+    for (const b of [x, bottom]) if (b) b.addEventListener('click', (e) => { e.stopPropagation(); this.closeDoc(); });
+    // tapping the dark area outside the page closes it too
+    doc.addEventListener('click', (e) => { if (e.target === doc) this.closeDoc(); });
+  }
 
   // ---------------------------------------------------------------- settings
   syncControls() {
