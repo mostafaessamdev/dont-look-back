@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10g';
-import { buildWorld } from './builder.js?v=2026-12-10g';
-import { setAnisotropy } from './materials.js?v=2026-12-10g';
-import { Player } from './player.js?v=2026-12-10g';
-import { Stalker } from './enemy.js?v=2026-12-10g';
-import { AudioDirector } from './audio.js?v=2026-12-10g';
-import { PostFX, QUALITY } from './postfx.js?v=2026-12-10g';
-import { UI } from './ui.js?v=2026-12-10g';
-import { ScriptedEvents } from './events.js?v=2026-12-10g';
-import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10g';
-import { clamp, dist } from './util.js?v=2026-12-10g';
-import { TouchInput } from './touch.js?v=2026-12-10g';
+import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10h';
+import { buildWorld } from './builder.js?v=2026-12-10h';
+import { setAnisotropy } from './materials.js?v=2026-12-10h';
+import { Player } from './player.js?v=2026-12-10h';
+import { Stalker } from './enemy.js?v=2026-12-10h';
+import { AudioDirector } from './audio.js?v=2026-12-10h';
+import { PostFX, QUALITY } from './postfx.js?v=2026-12-10h';
+import { UI } from './ui.js?v=2026-12-10h';
+import { ScriptedEvents } from './events.js?v=2026-12-10h';
+import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10h';
+import { clamp, dist } from './util.js?v=2026-12-10h';
+import { TouchInput } from './touch.js?v=2026-12-10h';
 
 function disposeTree(root) {
   root.traverse?.((o) => {
