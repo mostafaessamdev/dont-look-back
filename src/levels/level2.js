@@ -124,7 +124,7 @@ export function buildLevel2() {
   L({ id: 'morgue-l1', type: 'bulb', x: 24.5, z: -6.6, y: 2.5, always: true, intensity: 4.2, color: 0xbfd0ff });
 
   // ---------------------------------------------------------------- lift lobby
-  P('elevator', 29.75, 6.0, 0, { needs: 'liftCard', toast: 'The lift grinds open onto the flooded stairwell.', needText: 'Card reader. A lift card is required.' });
+  P('elevator', 29.75, 6.0, Math.PI / 2, { label: 'Call the lift', needs: 'liftCard', toast: 'The lift grinds open onto the flooded stairwell.', needText: 'Card reader. A lift card is required.' });
   P('panel', 22.6, 3.0, Math.PI / 2, { needs: 'nurseKeys', consume: false, event: 'generatorStart', sets: 'escape', once: true, toast: 'The backup generator catches. The corridor lights stutter on.', needText: 'The panel is padlocked. The night nurse carries that key.' });
   P('bench', 28.6, 5.4, -Math.PI / 2);
   P('plant', 22.8, 9.2, 0);

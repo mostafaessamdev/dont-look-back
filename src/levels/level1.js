@@ -228,7 +228,7 @@ export function buildLevel1() {
   P('toilet', A203.x1 - 0.7, 8.9, Math.PI);
 
   // lobby
-  P('elevator', 25.5, 5.2, Math.PI / 2);    // doors face west, into the lobby
+  P('elevator', 25.5, 5.2, Math.PI / 2, { label: 'Call the elevator' });    // doors face west, into the lobby
   P('stairdoor', 24.4, 9.5, Math.PI);        // chained metal door
   P('bench', 12.6, 8.6, 0);
   P('plant', 20.0, 8.8, 0);

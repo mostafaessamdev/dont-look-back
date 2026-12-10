@@ -67,7 +67,7 @@ export function buildLevel4() {
   // ---------------------------------------------------------------- freight lift
   R({ id: 'lift', x0: 14, x1: 24, z0: -6, z1: 6, h: 4.0, wall: 'concrete', floor: 'concrete', ceil: 'ceiling',
       doors: [{ side: 'x0', at: -8, w: 1.2 }] });
-  P('elevator', 23.7, 0, 0, { needs: 'liftKey', toast: 'The freight lift grinds up towards the roof.', needText: 'The lift is dead without the keyring.' });
+  P('elevator', 23.7, 0, Math.PI / 2, { label: 'Call the freight lift', needs: 'liftKey', toast: 'The freight lift grinds up towards the roof.', needText: 'The lift is dead without the keyring.' });
   P('boxes', 16.0, -4.2, 0.2);
   P('pipes', 14.6, 4.6, 0);
   L({ id: 'lift-l1', type: 'bulb', x: 19, z: 0, y: 3.4, always: true, intensity: 2.4, color: 0xffc070, flicker: 0.5 });

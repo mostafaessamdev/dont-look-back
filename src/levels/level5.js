@@ -47,7 +47,7 @@ export function buildLevel5() {
   // ---------------------------------------------------------------- stair head to the roof
   R({ id: 'stair-head', x0: 14, x1: 22, z0: -5, z1: 5, h: 3.4, wall: 'concrete', floor: 'concrete', ceil: 'ceiling',
       doors: [{ side: 'x0', at: 0, w: 1.2 }] });
-  P('elevator', 21.7, 0, 0, { needs: 'roofKey', toast: 'The roof door swings open onto cold air.', needText: 'The roof door is bolted. A key hangs by the winch.' });
+  P('elevator', 21.7, 0, Math.PI / 2, { roofDoor: true, label: 'Open the roof door', needs: 'roofKey', toast: 'The roof door swings open onto cold air.', needText: 'The roof door is bolted. A key hangs by the winch.' });
   P('pipes', 14.4, 4.2, 0);
   L({ id: 'sh-l1', type: 'bulb', x: 18, z: 0, y: 3.0, always: true, intensity: 2.2, color: 0x8fd0ff, flicker: 0.5 });
 

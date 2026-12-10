@@ -68,7 +68,7 @@ export function buildLevel3() {
   // hatch room (exit)
   R({ id: 'hatch-room', x0: 46, x1: 54, z0: -4, z1: 4, h: 3.0, wall: 'concrete', floor: 'concrete', ceil: 'ceiling',
       doors: [{ side: 'x0', at: 0, w: 1.2 }] });
-  P('elevator', 53.6, 0, 0, { needs: 'hatchHandle', toast: 'The hatch lifts onto the stairwell above.', needText: 'The hatch has no handle. It was taken off.' });
+  P('elevator', 53.6, 0, Math.PI / 2, { hatch: true, label: 'Open the hatch', needs: 'hatchHandle', toast: 'The hatch lifts onto the stairwell above.', needText: 'The hatch has no handle. It was taken off.' });
   P('pipes', 47.2, -3.4, 0);
   L({ id: 'hat-l1', type: 'bulb', x: 50, z: 0, y: 2.7, power: true, intensity: 3.2, color: 0x8ad8ff, flicker: 0.4 });
 
