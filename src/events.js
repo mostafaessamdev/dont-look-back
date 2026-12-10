@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dist } from './util.js?v=2026-12-10d';
+import { dist } from './util.js?v=2026-12-10e';
 
 export class ScriptedEvents {
   constructor(scene, audio, level, world) {
