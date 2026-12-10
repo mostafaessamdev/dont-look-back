@@ -1,16 +1,16 @@
 import * as THREE from 'three';
-import { levelById, nextLevelId } from './levels/index.js';
-import { buildWorld } from './builder.js';
-import { setAnisotropy } from './materials.js';
-import { Player } from './player.js';
-import { Stalker } from './enemy.js';
-import { AudioDirector } from './audio.js';
-import { PostFX, QUALITY } from './postfx.js';
-import { UI } from './ui.js';
-import { ScriptedEvents } from './events.js';
-import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js';
-import { clamp, dist } from './util.js';
-import { TouchInput } from './touch.js';
+import { levelById, nextLevelId } from './levels/index.js?v=2026-12-10d';
+import { buildWorld } from './builder.js?v=2026-12-10d';
+import { setAnisotropy } from './materials.js?v=2026-12-10d';
+import { Player } from './player.js?v=2026-12-10d';
+import { Stalker } from './enemy.js?v=2026-12-10d';
+import { AudioDirector } from './audio.js?v=2026-12-10d';
+import { PostFX, QUALITY } from './postfx.js?v=2026-12-10d';
+import { UI } from './ui.js?v=2026-12-10d';
+import { ScriptedEvents } from './events.js?v=2026-12-10d';
+import { saveGame, loadGame, hasSave, clearSave, saveSettings as saveSettingsSafe } from './save.js?v=2026-12-10d';
+import { clamp, dist } from './util.js?v=2026-12-10d';
+import { TouchInput } from './touch.js?v=2026-12-10d';
 
 function disposeTree(root) {
   root.traverse?.((o) => {
@@ -1043,10 +1043,16 @@ class Game {
     if (p.hidden) this.ui.setPrompt(this.promptKey() + ' Come out');
     else if (t) {
       let label = t.getLabel ? t.getLabel() : t.label;
-      // the exit says what it wants before the player tries it
+      // every level ends at its own kind of door, so name the thing that is
+      // actually missing instead of always saying "service card"
       if (t.kind === 'elevator') {
-        const need = (t.ref && t.ref.needs) || 'elevCard';
-        label = this.state.inventory.includes(need) ? 'Call the elevator' : 'Service card required';
+        const de = t.ref || {};
+        const need = de.needs || 'elevCard';
+        if (this.state.inventory.includes(need)) label = de.label || 'Use';
+        else {
+          const it = (this.level.items || []).find((i) => (i.key || i.id) === need);
+          label = it ? 'Needs ' + it.name : 'Locked';
+        }
       }
       this.ui.setPrompt(this.promptKey() + ' ' + label);
     } else this.ui.setPrompt('');
