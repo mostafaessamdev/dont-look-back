@@ -130,6 +130,9 @@
   #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:55;transition:opacity .8s}
   #hint{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);font-size:11px;letter-spacing:.22em;
     text-transform:uppercase;color:#6f685c;opacity:0;transition:opacity .5s;white-space:nowrap}
+  /* build stamp: which build is actually on screen, for bug reports */
+  #buildstamp{position:absolute;right:8px;bottom:4px;z-index:60;font:400 9px/1.2 ui-monospace,Menlo,monospace;
+    letter-spacing:.12em;color:rgba(220,214,200,.34);pointer-events:none;user-select:none;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -267,8 +270,9 @@
   </div>
 
   <div id="fade"></div>
+  <div id="buildstamp">build 2026-12-10c</div>
 </div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/main.js?v=2026-12-10c"></script>
 </body>
 </html>
