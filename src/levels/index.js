@@ -1,8 +1,8 @@
-import { buildLevel1 } from './level1.js?v=2026-12-10d';
-import { buildLevel2 } from './level2.js?v=2026-12-10d';
-import { buildLevel3 } from './level3.js?v=2026-12-10d';
-import { buildLevel4 } from './level4.js?v=2026-12-10d';
-import { buildLevel5 } from './level5.js?v=2026-12-10d';
+import { buildLevel1 } from './level1.js?v=2026-12-10e';
+import { buildLevel2 } from './level2.js?v=2026-12-10e';
+import { buildLevel3 } from './level3.js?v=2026-12-10e';
+import { buildLevel4 } from './level4.js?v=2026-12-10e';
+import { buildLevel5 } from './level5.js?v=2026-12-10e';
 
 // Every level returns the same data shape (rooms, doors, props, lights, items,
 // documents, gaps, triggers, hides, decals, start, exit, objectives) so the
