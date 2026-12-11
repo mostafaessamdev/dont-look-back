@@ -1,5 +1,5 @@
-import { clamp } from './util.js?v=2026-12-10k';
-import { saveSettings, loadSettings } from './save.js?v=2026-12-10k';
+import { clamp } from './util.js?v=2026-12-10l';
+import { saveSettings, loadSettings } from './save.js?v=2026-12-10l';
 
 const $ = (id) => document.getElementById(id);
 
