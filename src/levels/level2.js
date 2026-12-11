@@ -71,20 +71,26 @@ export function buildLevel2() {
   const wardProps = (w, id) => {
     const cx = (w.x0 + w.x1) / 2;
     const cz = (w.z0 + w.z1) / 2;
+    // ward E shares its footprint with the lift lobby (ward E is 20..28 by
+    // 2.2..11, the lobby is 22..30 by 2.2..10), so its ward furniture stood in
+    // the middle of the lobby and made the exit read as another ward. The room
+    // stays; the dressing that lands inside the lobby does not.
+    const inLobby = (x, z) => id === 'e' && x > 21.9 && x < 30.1 && z > 2.1 && z < 10.1;
+    const P2 = (type, x, z, rot, o) => { if (!inLobby(x, z)) P(type, x, z, rot, o); };
     // beds in two rows with curtains between them
-    for (let i = 0; i < 3; i++) {
+    if (id !== 'e') for (let i = 0; i < 3; i++) {
       const bx = w.x0 + 1.6 + i * 2.6;
-      P('bed', bx, cz - 1.6, 0, { bare: i === 1 });
-      P('bed', bx, cz + 1.6, Math.PI, { bare: i === 2 });
-      P('ivstand', bx + 0.7, cz - 1.2, 0);
-      P('curtain', bx + 1.0, cz - 1.6, Math.PI / 2, { w: 1.7 });
-      P('curtain', bx + 1.0, cz + 1.6, Math.PI / 2, { w: 1.7 });
+      P2('bed', bx, cz - 1.6, 0, { bare: i === 1 });
+      P2('bed', bx, cz + 1.6, Math.PI, { bare: i === 2 });
+      P2('ivstand', bx + 0.7, cz - 1.2, 0);
+      P2('curtain', bx + 1.0, cz - 1.6, Math.PI / 2, { w: 1.7 });
+      P2('curtain', bx + 1.0, cz + 1.6, Math.PI / 2, { w: 1.7 });
     }
-    P('nightstand', cx - 2.2, cz - 3.4, 0);
-    P('nightstand', cx + 2.0, cz + 3.2, 0);
-    P('radiator', w.x0 + 0.6, cz, Math.PI / 2);
-    P('mirror', cx, w.z0 + 0.12, 0);
-    P('bin', w.x1 - 0.8, w.z0 + 0.8, 0);
+    P2('nightstand', cx - 2.2, cz - 3.4, 0);
+    P2('nightstand', cx + 2.0, cz + 3.2, 0);
+    P2('radiator', w.x0 + 0.6, cz, Math.PI / 2);
+    P2('mirror', cx, w.z0 + 0.12, 0);
+    P2('bin', w.x1 - 0.8, w.z0 + 0.8, 0);
     if (id === 'b') {
       P('wheelchair', cx + 1.2, cz + 0.4, 0.6);
       P('document', cx - 1.0, cz - 2.0, 0.3, { doc: 0 });
@@ -97,7 +103,7 @@ export function buildLevel2() {
       P('gurney', cx - 1.4, cz - 0.4, 1.2);
       P('document', cx + 1.6, cz + 1.2, -0.4, { doc: 1 });
     }
-    if (id === 'e') P('wheelchair', cx - 1.0, cz - 1.0, -0.8);
+    if (id === 'e') P2('wheelchair', cx - 1.0, cz - 1.0, -0.8);
     L({ id: id + '-l1', type: 'fluorescent', x: cx, z: cz, y: 2.9, power: true, flicker: 0.7, color: 0xdfe8ff });
   };
   wardProps(w1, 'a'); wardProps(w2, 'b'); wardProps(w3, 'c'); wardProps(w4, 'd'); wardProps(w5, 'e');
@@ -126,9 +132,9 @@ export function buildLevel2() {
   // ---------------------------------------------------------------- lift lobby
   P('elevator', 29.75, 6.0, Math.PI / 2, { label: 'Call the lift', needs: 'liftCard', toast: 'The lift grinds open onto the flooded stairwell.', needText: 'Card reader. A lift card is required.' });
   P('panel', 22.6, 3.0, Math.PI / 2, { needs: 'nurseKeys', consume: false, event: 'generatorStart', sets: 'escape', once: true, toast: 'The backup generator catches. The corridor lights stutter on.', needText: 'The panel is padlocked. The night nurse carries that key.' });
-  P('bench', 28.6, 5.4, -Math.PI / 2);
+  P('bench', 28.6, 8.6, -Math.PI / 2);
   P('plant', 22.8, 9.2, 0);
-  P('pipes', 29.6, 6.0, 0);
+  P('pipes', 29.6, 9.3, 0);
   L({ id: 'lobby-l1', type: 'bulb', x: 26, z: 6.0, y: 2.9, power: true, intensity: 7, color: 0xffd8a0 });
 
   // corridor lights, dead until the generator is up
