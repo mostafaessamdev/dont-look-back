@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10k';
-import { getTexture } from './textures.js?v=2026-12-10k';
-import { clamp } from './util.js?v=2026-12-10k';
-import { dressProp } from './furniture.js?v=2026-12-10k';
+import { getMaterial, emissiveMaterial } from './materials.js?v=2026-12-10l';
+import { getTexture } from './textures.js?v=2026-12-10l';
+import { clamp } from './util.js?v=2026-12-10l';
+import { dressProp } from './furniture.js?v=2026-12-10l';
 
 const WALL_T = 0.17;
 const DOOR_H = 2.06;
@@ -403,8 +403,10 @@ function propMesh(type, p, level) {
       indPanel.position.set(0, DH + 0.34, -0.0835);
       indPanel.rotation.y = Math.PI;   // face the room, not the wall
       g.add(indPanel);
-      const indLight = new THREE.PointLight(0xffb257, 0.30, 1.8, 2);
-      indLight.position.set(0, DH + 0.22, -0.34);
+      // the lift has to read as a lift from the far side of a dark lobby, so
+      // the indicator throws enough light to catch the doors and the surround
+      const indLight = new THREE.PointLight(0xffb257, 1.15, 5.2, 2);
+      indLight.position.set(0, DH + 0.22, -0.55);
       g.add(indLight);
 
       // call button beside the doors
