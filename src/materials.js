@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTexture } from './textures.js?v=2026-12-10k';
+import { getTexture } from './textures.js?v=2026-12-10l';
 
 const cache = new Map();
 let maxAniso = 4;
